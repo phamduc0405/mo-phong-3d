@@ -2215,15 +2215,63 @@ async function saveProject() {
   name = name.trim().replace(/\.json$/i, '').replace(/[\\/:*?"<>|]+/g, '_') || 'du-an-mo-phong';
   S.projName = name;
   await status('Đang lưu…');
-  const nodes = S.nodes.map(n => n.type === 'part'
-    ? { id: n.id, type: 'part', name: n.name, parent: n.parent, pos: n.pos, rot: n.rot, color: n.color, faded: n.faded, hidden: n.hidden, noRide: n.noRide || undefined, rideOn: n.rideOn || undefined,
-        tri: toB64(n.mesh.geometry.attributes.position.array), bodies: toB64(n.triBody), cols: n.triCol ? toB64(n.triCol) : undefined, cad: n.cad }
-    : { id: n.id, type: 'axis', name: n.name, parent: n.parent, kind: n.kind, pivot: n.pivot, dir: n.dir, min: n.min, max: n.max, speed: n.speed, accel: n.accel, tcp: n.tcp });
-  const blob = new Blob([JSON.stringify({ app: 'mo-phong-stl', version: 2, name: S.projName, nodes, steps: S.steps, lanes: S.lanes, cycles: S.cycles, ride: S.ride, stepTrees: S.stepTrees, cams: S.cams, camOn: S.camOn })], { type: 'application/json' });
+  const blob = new Blob([projectJson()], { type: 'application/json' });
   S.nodes.forEach(snap);                       // giá trị đã lưu thành giá trị ban đầu mới
   showHits();
   const a = el('a', { href: URL.createObjectURL(blob), download: S.projName + '.json' });
   a.click(); URL.revokeObjectURL(a.href);
+  markSaved(); draftDel();
+}
+function projectJson() {
+  const nodes = S.nodes.map(n => n.type === 'part'
+    ? { id: n.id, type: 'part', name: n.name, parent: n.parent, pos: n.pos, rot: n.rot, color: n.color, faded: n.faded, hidden: n.hidden, noRide: n.noRide || undefined, rideOn: n.rideOn || undefined,
+        tri: toB64(n.mesh.geometry.attributes.position.array), bodies: toB64(n.triBody), cols: n.triCol ? toB64(n.triCol) : undefined, cad: n.cad }
+    : { id: n.id, type: 'axis', name: n.name, parent: n.parent, kind: n.kind, pivot: n.pivot, dir: n.dir, min: n.min, max: n.max, speed: n.speed, accel: n.accel, tcp: n.tcp });
+  return JSON.stringify({ app: 'mo-phong-stl', version: 2, name: S.projName, nodes, steps: S.steps, lanes: S.lanes, cycles: S.cycles, ride: S.ride, stepTrees: S.stepTrees, cams: S.cams, camOn: S.camOn });
+}
+
+// ---------- Chống mất việc: biết khi nào có thay đổi chưa lưu, cảnh báo khi rời trang, tự lưu nháp vào trình duyệt ----------
+// "Dấu" dự án: mọi thứ trừ lưới 3D (chỉ lấy số tam giác), đủ rẻ để tính vài giây một lần.
+function projSig() {
+  return JSON.stringify([S.nodes.map(n => n.type === 'part'
+      ? [n.id, n.name, n.parent, n.pos, n.rot, n.color, n.faded, n.hidden, n.noRide, n.rideOn, n.mesh.geometry.attributes.position.count]
+      : [n.id, n.name, n.parent, n.kind, n.pivot, n.dir, n.min, n.max, n.speed, n.accel, n.tcp]),
+    S.steps, S.lanes, S.cycles, S.ride, S.cams, S.camOn, S.stepTrees.length]);
+}
+let savedSig = null, draftSig = null;
+function markSaved() { savedSig = draftSig = projSig(); }
+const isDirty = () => S.nodes.length > 0 && projSig() !== savedSig;
+window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+function draftDb() {
+  return new Promise((ok, no) => { const r = indexedDB.open('mo-phong-draft', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('d'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+}
+async function draftOp(mode, fn) {
+  const db = await draftDb();
+  return new Promise((ok, no) => { const tx = db.transaction('d', mode), q = fn(tx.objectStore('d'));
+    tx.oncomplete = () => { db.close(); ok(q?.result); }; tx.onerror = () => { db.close(); no(tx.error); }; });
+}
+const draftDel = () => draftOp('readwrite', s => s.delete('draft')).catch(() => {});
+async function autosave() {
+  if (rec || !isDirty() || $('draftBar')) return;       // còn bản nháp cũ chờ quyết định thì không ghi đè
+  const sig = projSig(); if (sig === draftSig) return;
+  try { await draftOp('readwrite', s => s.put({ time: Date.now(), name: S.projName, json: projectJson() }, 'draft')); draftSig = sig; }
+  catch (e) { console.warn('Không tự lưu nháp được:', e); }
+}
+setInterval(autosave, 60000);
+async function offerDraft() {
+  let d; try { d = await draftOp('readonly', s => s.get('draft')); } catch { return; }
+  if (!d?.json) return;
+  const tm = new Date(d.time).toLocaleString('vi-VN'), mb = (d.json.length / 1048576).toFixed(1);
+  // thanh báo trên màn hình (không dùng hộp thoại, để không bị trình duyệt chặn / tự đóng mà mất bản nháp)
+  const bar = el('div', { id: 'draftBar', style: 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:50;background:#7c2d12;color:#fff;padding:8px 12px;border-radius:6px;display:flex;gap:10px;align-items:center;box-shadow:0 2px 10px #0008' },
+    el('span', { textContent: `Có bản nháp tự lưu lúc ${tm} (${d.name || 'chưa đặt tên'}, ${mb} MB) chưa được "Lưu dự án".` }),
+    el('button', { className: 'pri', textContent: 'Khôi phục', onclick: async () => {
+      if (isDirty() && !confirm('Dự án đang mở có thay đổi chưa lưu, khôi phục nháp sẽ thay thế. Vẫn khôi phục?')) return;
+      bar.remove(); await loadProject(new File([d.json], 'nhap.json'));
+      savedSig = null; draftSig = projSig(); } }),       // vẫn tính là chưa lưu ra file
+    el('button', { textContent: 'Bỏ nháp', onclick: () => { bar.remove(); draftDel(); } }));
+  document.body.append(bar);
 }
 async function loadProject(file) {
   try {
@@ -2241,7 +2289,7 @@ async function loadProject(file) {
     S.bodyUid = 1 + Math.max(0, ...parts().map(p => p.triBody.reduce((a, b) => a > b ? a : b, 0)));
     S.steps = d.steps || []; S.lanes = d.lanes?.length ? d.lanes : [{ id: 'main', name: 'Chính' }]; S.lane = S.lanes[0].id; S.cycles = d.cycles || 1; S.ride = d.ride !== false; S.stepSel.clear();
     S.stepTrees = d.stepTrees || []; S.projName = d.name || null; S.cams = d.cams || []; S.camOn = d.camOn !== false;
-    rebuild(); fit();
+    rebuild(); fit(); markSaved();
   } catch (e) { alert('Không mở được dự án: ' + e.message); }
 }
 
@@ -2277,7 +2325,10 @@ function sample() {
 
 // ---------- Sự kiện ----------
 $('fileStl').onchange = e => { importFiles(e.target.files); e.target.value = ''; };
-$('fileJson').onchange = e => { if (e.target.files[0]) loadProject(e.target.files[0]); e.target.value = ''; };
+$('fileJson').onchange = e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (f && (!isDirty() || confirm('Dự án đang có thay đổi chưa lưu, mở dự án khác sẽ mất. Vẫn mở?'))) loadProject(f);
+};
 view.addEventListener('dragover', e => e.preventDefault());
 view.addEventListener('drop', e => { e.preventDefault(); importFiles(e.dataTransfer.files); });
 const newAxis = (kind, ps) => {
@@ -2298,7 +2349,10 @@ const newAxis = (kind, ps) => {
 };
 $('btnLin').onclick = () => newAxis('linear');
 $('btnRot').onclick = () => newAxis('rotary');
-$('btnSample').onclick = sample;
+$('btnSample').onclick = () => {
+  if (isDirty() && !confirm('Dự án đang có thay đổi chưa lưu, mở máy mẫu sẽ mất. Vẫn mở?')) return;
+  sample(); markSaved();
+};
 $('btnSave').onclick = saveProject;
 $('btnFit').onclick = fit;
 $('noArrow').onchange = () => { for (const a of axes()) a.arrow.visible = !$('noArrow').checked; localStorage.setItem('noArrow', $('noArrow').checked ? '1' : ''); };
@@ -2680,6 +2734,7 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 refreshAll();
+markSaved(); offerDraft();
 requestAnimationFrame(loop);
 window.__S = S;   // để debug
 </script>

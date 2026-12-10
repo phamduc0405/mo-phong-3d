@@ -66,6 +66,12 @@ Mẫu bắt tay theo tray (dự án HEE2604-02):
 | "Robot không tới được Pn" | Ngoài tầm với hoặc chạm giới hạn khớp: kiểm giới hạn khớp, đổi hướng tool, hoặc cho trục nâng bù. |
 | Phải cuộn ngang bảng bước | Kéo vạch chia bên trái cột phải để rộng ra (bấm đúp: về mặc định). |
 
+## Chống mất việc
+
+- Còn thay đổi chưa "Lưu dự án" mà bấm F5 / Ctrl + F5 / đóng tab: trình duyệt hỏi lại.
+- Mỗi phút app tự lưu một bản nháp vào trình duyệt (chỉ khi có thay đổi). Mở lại app sẽ hiện thanh báo **Khôi phục** / **Bỏ nháp**.
+- Bản nháp nằm trong trình duyệt của máy đó, không phải file. Vẫn phải **Lưu dự án** ra file `.json` để giữ lâu dài; lưu xong bản nháp tự xoá.
+
 ## Chạy trên máy không có mạng
 
 - Dùng `index-offline.html` (khoảng 12 MB): đã gói sẵn three.js và bộ đọc STEP, chỉ cần chép **một file này** cùng file dự án `.json`. Mở bằng Chrome hoặc Edge.
