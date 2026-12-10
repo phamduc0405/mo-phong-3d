@@ -19,7 +19,13 @@
   #splitR:hover,#splitR.on{background:#3b82f680}
   .act{display:grid;grid-template-columns:1fr 1fr;gap:2px;min-width:72px}.act .wsel{grid-column:1/-1;width:100%;max-width:none;min-width:0;font-size:11px;padding:1px}.act select.ins{width:100%}
   aside{overflow:auto;border-right:1px solid #2e3540;padding:8px}
-  aside.r{border-right:0;border-left:1px solid #2e3540}
+  aside.r{border-right:0;border-left:1px solid #2e3540;padding-top:0}
+  /* đầu cột phải (tab + luồng) và dòng tiêu đề bảng bước đứng yên khi cuộn */
+  #rStick{position:sticky;top:0;z-index:4;background:#15181d;padding-top:8px}
+  .rtabs{display:flex;gap:2px;border-bottom:1px solid #2e3540;margin-bottom:6px}
+  .rtabs button{border:0;border-radius:4px 4px 0 0;background:transparent;color:#8b97a8;padding:5px 14px}
+  .rtabs button.on{background:#2b323d;color:#d8dee6;box-shadow:inset 0 -2px 0 #3b82f6}
+  aside.r thead th{position:sticky;top:var(--stickH,70px);z-index:3;background:#15181d}
   h3{margin:10px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#8b97a8}
   h3:first-child{margin-top:0}
   .muted{color:#7d8896}
@@ -135,8 +141,11 @@
   </aside>
   <div id="view"><div id="hint">Kéo thả file STL / STEP vào đây, hoặc bấm <b>&nbsp;Máy mẫu&nbsp;</b> để thử.</div><div id="hitInfo"></div><div id="pickInfo"></div><div id="rect"></div><div id="ctx"></div><div id="vInfo"></div></div>
   <aside class="r">
-    <h3>Chu trình (sequence)</h3>
-    <div id="lanes"></div>
+    <div id="rStick">
+      <div class="rtabs"><button class="on" data-tab="seq">Chu trình</button><button data-tab="vid" title="Góc máy quay và xuất video">Video</button></div>
+      <div data-pane="seq"><div id="lanes"></div></div>
+    </div>
+    <div data-pane="seq">
     <table><thead><tr><th>#</th><th title="Chạy song song với bước trên">∥</th><th>Tên</th><th>Trục / Đích</th><th>t (s)</th><th></th></tr></thead><tbody id="steps"></tbody></table>
     <div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap">
       <button id="btnStep">+ Bước</button>
@@ -146,8 +155,15 @@
       <label class="muted">bước quét <input id="dt" type="number" value="10" min="1" style="width:48px"> ms</label>
     </div>
     <h3>Biểu đồ thời gian</h3><div id="gantt"></div>
-    <h3>Máy quay (góc nhìn video)</h3><div id="cams"></div>
     <h3>Kết quả</h3><div id="report"></div>
+    </div>
+    <div data-pane="vid" hidden>
+      <div style="margin:4px 0 8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <button id="btnRec2" class="pri" title="Giống nút Xuất video ở thanh dưới">⏺ Xuất video</button>
+        <span class="muted">tốc độ và vòng lặp chọn ở thanh dưới</span>
+      </div>
+      <h3>Máy quay (góc nhìn video)</h3><div id="cams"></div>
+    </div>
   </aside>
 </main>
 <footer>
@@ -2442,6 +2458,16 @@ $('btnRec').onclick = async () => {
   alert(`Đã lưu video "${name}" (${(blob.size / 1048576).toFixed(1)} MB${early}) vào thư mục tải về của trình duyệt (thường là Downloads). Nhấn Ctrl + J để xem danh sách tải về.`
     + (ext !== 'mp4' ? '\n\nTrình duyệt này không ghi được MP4 nên đã ghi WebM. Chrome / Edge bản mới ghi được MP4.' : ''));
 };
+// Tab cột phải: Chu trình / Video
+function rTab(k) {
+  document.querySelectorAll('.rtabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === k));
+  document.querySelectorAll('aside.r [data-pane]').forEach(p => p.hidden = p.dataset.pane !== k);
+  localStorage.setItem('rTab', k);
+}
+document.querySelectorAll('.rtabs button').forEach(b => b.onclick = () => rTab(b.dataset.tab));
+rTab(localStorage.getItem('rTab') === 'vid' ? 'vid' : 'seq');
+$('btnRec2').onclick = () => $('btnRec').click();
+new ResizeObserver(() => document.querySelector('aside.r').style.setProperty('--stickH', $('rStick').offsetHeight + 'px')).observe($('rStick'));
 $('tsl').oninput = e => { S.playing = false; updPlay(); setTime(+e.target.value); applyCam(S.t); };
 
 // Máy quay: các góc nhìn ghi theo mốc thời gian chu trình. Khi bật, lúc Chạy / kéo thanh thời gian / Xuất video,
