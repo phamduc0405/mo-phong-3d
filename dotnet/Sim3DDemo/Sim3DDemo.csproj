@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- App WPF demo: thay cho app chính, bấm nút gọi API của ASoft.Sim3D -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>7.3</LangVersion>
+    <StartupObject>Sim3DDemo.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ASoft.Sim3D\ASoft.Sim3D.csproj" />
+  </ItemGroup>
+</Project>

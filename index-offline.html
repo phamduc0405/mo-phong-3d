@@ -35,6 +35,11 @@
   .jrow input{width:100%;min-width:0}
   .jrow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #view{position:relative;min-width:0;min-height:0}
+  /* chế độ viewer (nhúng trong app chính qua ?viewer=1): chỉ còn khung 3D */
+  body.viewer{grid-template-rows:1fr} body.viewer header, body.viewer footer, body.viewer aside, body.viewer #splitR, body.viewer #hitInfo{display:none}
+  body.viewer main{grid-template-columns:1fr}
+  #vInfo{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;padding:3px 8px;border-radius:4px;font-size:13px;pointer-events:none;display:none}
+  body.viewer #vInfo{display:block}
   #view canvas{display:block}
   #hitInfo{position:absolute;left:10px;top:8px;padding:4px 8px;background:#000a;border-radius:4px}
   #hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#7d8896;font-size:15px;text-align:center}
@@ -108,6 +113,7 @@
   <span style="width:12px"></span>
   <button id="btnSample">Máy mẫu</button>
   <button id="btnSave">Lưu dự án</button>
+  <button id="btnPkg" title="Xuất gói .sim3d để app chính (C#, DLL ASoft.Sim3D) nạp, hiện 3D và gọi các bước qua API">Xuất gói app chính</button>
   <label class="btn">Mở dự án<input id="fileJson" type="file" accept=".json" hidden></label>
   <button id="btnFit">Vừa màn hình</button>
   <button id="btnBody" title="Chọn từng khối (solid) trong file STL để gom thành chi tiết. Phím tắt: B">Chọn khối (B)</button>
@@ -127,7 +133,7 @@
     <h3>Jog tay (teach)</h3><div id="jog"></div>
     <h3>Jog tool robot (X Y Z RX RY RZ)</h3><div id="cjog"></div>
   </aside>
-  <div id="view"><div id="hint">Kéo thả file STL / STEP vào đây, hoặc bấm <b>&nbsp;Máy mẫu&nbsp;</b> để thử.</div><div id="hitInfo"></div><div id="pickInfo"></div><div id="rect"></div><div id="ctx"></div></div>
+  <div id="view"><div id="hint">Kéo thả file STL / STEP vào đây, hoặc bấm <b>&nbsp;Máy mẫu&nbsp;</b> để thử.</div><div id="hitInfo"></div><div id="pickInfo"></div><div id="rect"></div><div id="ctx"></div><div id="vInfo"></div></div>
   <aside class="r">
     <h3>Chu trình (sequence)</h3>
     <div id="lanes"></div>
@@ -198,6 +204,8 @@ const S = { nodes: [], steps: [], sel: null, plan: null, t: 0, playing: false, h
   stepTrees: [], grpName: '', stepSel: new Set(),
   lanes: [{ id: 'main', name: 'Chính' }], axClosed: new Set(), grpOpen: new Set(), msel: new Set(), lane: 'main', cycles: 1, cams: [], camOn: true };   // luồng chạy song song, luồng đang xem, số vòng lặp                     // stepTrees: cây lắp ráp STEP, nút { n: tên, b: [id khối], c: [con] }
 let uid = 1;
+const VIEWER = new URLSearchParams(location.search).has('viewer');   // nhúng trong app chính: chỉ xem, nhận lệnh qua API
+if (VIEWER) document.body.classList.add('viewer');
 const byId = id => S.nodes.find(n => n.id === id);
 const axes = () => S.nodes.filter(n => n.type === 'axis');
 const parts = () => S.nodes.filter(n => n.type === 'part');
@@ -709,6 +717,7 @@ function updTime() {
   $('tsl').value = S.t;
   $('tlab').textContent = `${S.t.toFixed(3)} / ${T.toFixed(3)} s`;
   const c = $('gcur'); if (c && T) c.style.left = (S.t / T * 100) + '%';
+  if (VIEWER) $('vInfo').textContent = `${S.t.toFixed(2)} / ${T.toFixed(2)} s · ${S.plan ? stepAt(S.t) : '—'}`;
 }
 async function sweep() {
   if (!S.plan || !S.plan.total) return;
@@ -2240,7 +2249,7 @@ function projSig() {
 }
 let savedSig = null, draftSig = null;
 function markSaved() { savedSig = draftSig = projSig(); }
-const isDirty = () => S.nodes.length > 0 && projSig() !== savedSig;
+const isDirty = () => !VIEWER && S.nodes.length > 0 && projSig() !== savedSig;
 window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
 function draftDb() {
   return new Promise((ok, no) => { const r = indexedDB.open('mo-phong-draft', 1);
@@ -2724,7 +2733,11 @@ function loop(now) {
   const dt = (now - last) / 1000; last = now;
   if (S.playing && S.plan?.total) {
     let t = S.t + dt * +$('spd').value;
-    if (t >= S.plan.total) {
+    if (S.playEnd != null && t >= S.playEnd) {              // API chạy một đoạn (một bước / một luồng): dừng đúng cuối đoạn
+      t = S.playEnd; S.playing = false; S.playEnd = null; updPlay();
+      const f = S.playDone; S.playDone = null; setTime(t); applyCam(t); f?.(true);
+    }
+    else if (t >= S.plan.total) {
       if ($('loopChk').checked) t = 0; else { t = S.plan.total; S.playing = false; updPlay(); }
     }
     setTime(t); applyCam(t);
@@ -2733,8 +2746,101 @@ function loop(now) {
   updSelBox();
   renderer.render(scene, camera);
 }
+// ---------- API cho app chính (DLL ASoft.Sim3D bọc WebView2, hoặc gọi thẳng window.simApi) ----------
+// Lệnh dạng JSON { id, cmd, args } -> trả { id, ok, result | error }; sự kiện { event, ... }. Cùng giao thức này bọc được qua TCP về sau.
+// Chế độ "kịch bản": chạy lại đúng đoạn thời gian của bước / luồng trên dòng thời gian mô phỏng (các luồng khác chạy cùng lúc như mô phỏng).
+// Chế độ "gương": setAxes đặt vị trí trục theo máy thật.
+$('btnPkg').onclick = async () => {
+  if (!S.nodes.length) { alert('Chưa có gì để xuất.'); return; }
+  const tr = S.stepTrees?.[0], mach = tr ? (tr.c?.length === 1 ? tr.c[0].n : tr.n) : '';
+  let name = prompt('Tên gói cho app chính (.sim3d, lưu vào Downloads):', S.projName || mach || 'may');
+  if (name === null) return;
+  name = name.trim().replace(/\.sim3d$/i, '').replace(/[\\/:*?"<>|]+/g, '_') || 'may';
+  await status('Đang xuất gói…');
+  const a = el('a', { href: URL.createObjectURL(new Blob([projectJson()], { type: 'application/json' })), download: name + '.sim3d' });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+const apiPost = m => { try { window.chrome?.webview?.postMessage(m); } catch {} window.dispatchEvent(new CustomEvent('simapi', { detail: m })); };
+const norm = s => String(s ?? '').trim().toLowerCase();
+function apiLane(lane) {
+  if (lane == null || lane === '') return null;
+  const l = S.lanes.find(x => norm(x.name) === norm(lane) || x.id === lane);
+  if (!l) throw new Error(`Không có luồng "${lane}". Có: ${S.lanes.map(x => x.name).join(', ')}`);
+  return l.id;
+}
+// tìm lần chạy của bước: theo tên hiển thị (không phân biệt hoa thường) hoặc "#n" (thứ tự trong luồng, từ 1); ưu tiên lần chạy kế tiếp sau thời điểm hiện tại
+function apiRow(lane, step) {
+  const lid = apiLane(lane), m = /^#(\d+)$/.exec(String(step).trim());
+  const ok = r => (!lid || r.lane === lid) && (m ? S.steps.filter(s => laneOf(s) === r.lane).indexOf(r.step) === +m[1] - 1 : norm(stepName(r.step)) === norm(step));
+  const rows = S.plan.rows.filter(ok).sort((a, b) => a.t0 - b.t0);
+  if (!rows.length) throw new Error(`Không có bước "${step}"${lane ? ` trong luồng "${lane}"` : ''}.`);
+  return rows.find(r => r.t0 >= S.t - 1e-6) || rows[0];
+}
+function apiPlay(t0, t1, info) {
+  if (S.playDone) { const f = S.playDone; S.playDone = null; f(false); }   // lệnh mới cắt lệnh cũ
+  setTime(t0); applyCam(t0);
+  apiPost({ event: 'stepStarted', ...info });
+  return new Promise(ok => {
+    S.playDone = done => { apiPost({ event: done ? 'stepCompleted' : 'stepStopped', ...info }); ok({ ...info, done }); };
+    S.playEnd = t1; S.playing = true; updPlay();
+    if (t1 <= t0) { S.playEnd = t0; }                      // bước 0 giây: vòng lặp kết thúc ngay khung sau
+  });
+}
+const simApi = {
+  async load({ url, json }) {
+    const text = json ?? await (await fetch(url)).text();
+    await loadProject(new File([text], 'goi.sim3d'));
+    if (!S.nodes.length) throw new Error('Không nạp được gói');
+    if (VIEWER) $('noHit').checked = true;                // xem trong app chính: tắt kiểm va chạm cho nhẹ
+    setTime(0); applyCam(0);
+    return simApi.list();
+  },
+  list() {
+    return { total: S.plan.total, axes: axes().map(a => ({ name: a.name, kind: a.kind, min: a.min, max: a.max })),
+      lanes: S.lanes.map(l => ({ name: l.name, steps: S.steps.filter(s => laneOf(s) === l.id).map(stepName), end: S.plan.laneEnd[l.id] || 0 })),
+      cams: S.cams.length };
+  },
+  runStep({ lane, step }) { const r = apiRow(lane, step); return apiPlay(r.t0, r.t1, { lane: laneName(r.lane), step: stepName(r.step), cycle: r.cyc + 1, t0: r.t0, t1: r.t1 }); },
+  runLane({ lane }) {
+    const lid = apiLane(lane), rows = S.plan.rows.filter(r => r.lane === lid);
+    if (!rows.length) throw new Error(`Luồng "${lane}" chưa có bước.`);
+    return apiPlay(Math.min(...rows.map(r => r.t0)), S.plan.laneEnd[lid], { lane: laneName(lid), step: '*' });
+  },
+  runAll() { return apiPlay(0, S.plan.total, { lane: '*', step: '*' }); },
+  stop() { S.playing = false; S.playEnd = null; updPlay(); if (S.playDone) { const f = S.playDone; S.playDone = null; f(false); } return true; },
+  home() { simApi.stop(); setTime(0); applyCam(0); return true; },
+  setTime({ t }) { simApi.stop(); setTime(+t || 0); applyCam(S.t); return S.t; },
+  setAxes({ values }) {                                   // chế độ gương: { "Tên trục": giá trị (mm hoặc độ) }
+    simApi.stop();
+    const miss = [];
+    for (const [k, v] of Object.entries(values || {})) {
+      const a = axes().find(x => norm(x.name) === norm(k)); if (!a) { miss.push(k); continue; }
+      a.value = +v; a.jogSet?.(a.value);
+    }
+    applyValues(); showHits();
+    if (VIEWER) $('vInfo').textContent = 'Theo máy thật · ' + new Date().toLocaleTimeString('vi-VN');
+    if (miss.length) throw new Error('Không có trục: ' + miss.join(', '));
+    return true;
+  },
+  camera({ n }) {                                        // nhảy tới góc máy quay thứ n (từ 1)
+    const k = S.cams[(+n || 1) - 1]; if (!k) throw new Error(`Không có góc ${n}.`);
+    camera.position.fromArray(k.p); controls.target.fromArray(k.q); controls.update(); return true;
+  },
+  setSpeed({ x }) { $('spd').value = String(x); if ($('spd').value !== String(x)) { $('spd').append(el('option', { textContent: String(x) })); $('spd').value = String(x); } return true; },
+};
+window.simApi = simApi;
+async function apiHandle(m) {
+  if (!m || typeof m !== 'object' || !m.cmd) return;
+  try {
+    const f = simApi[m.cmd]; if (!f) throw new Error('Lệnh không có: ' + m.cmd);
+    apiPost({ id: m.id, ok: true, result: await f(m.args || {}) });
+  } catch (e) { apiPost({ id: m.id, ok: false, error: e.message }); }
+}
+window.chrome?.webview?.addEventListener('message', e => apiHandle(e.data));
+
 refreshAll();
-markSaved(); offerDraft();
+markSaved(); if (!VIEWER) offerDraft();
+if (VIEWER) apiPost({ event: 'ready' });
 requestAnimationFrame(loop);
 window.__S = S;   // để debug
 </script>

@@ -1,3 +1,6 @@
 *.json
 upload-*
 
+bin/
+obj/
+*.png

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Control WPF hiện mô phỏng 3D (gói .sim3d xuất từ app mô phỏng) trong app chính, gọi bước qua API.
+       Bên trong là WebView2 chạy viewer.html (= index-offline.html, không cần mạng). -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>ASoft.Sim3D</RootNamespace>
+    <AssemblyName>ASoft.Sim3D</AssemblyName>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.*" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+  <!-- viewer.html chép ra thư mục sim3d\ cạnh DLL -->
+  <ItemGroup>
+    <None Include="..\..\index-offline.html" Link="sim3d\viewer.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+</Project>
