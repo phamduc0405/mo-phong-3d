@@ -55,6 +55,7 @@ Mẫu bắt tay theo tray (dự án HEE2604-02):
 - **Kết quả**: tổng thời gian, thời gian đứng chờ của từng luồng, cảnh báo (luồng kẹt chờ tín hiệu, robot không tới được điểm, trục bị nhiều luồng điều khiển).
 - **Quét va chạm** cả chu trình; khi chỉ cần xem chuyển động, tact: tích **Bỏ qua mọi va chạm**.
 - Biểu đồ Gantt: mỗi luồng một hàng, vạch sọc đỏ là đứng chờ tín hiệu.
+- **Máy quay** (cột phải, dưới biểu đồ): xoay / zoom tới góc muốn, kéo thanh thời gian tới lúc cần, bấm **+ Ghi góc**. Ghi nhiều góc thì khi Chạy và **Xuất video** camera lướt mượt từ góc này sang góc kia. Bỏ tích "Camera theo các góc đã ghi" để tự xoay tay.
 
 ## Lỗi hay gặp
 

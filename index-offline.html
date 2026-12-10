@@ -140,6 +140,7 @@
       <label class="muted">bước quét <input id="dt" type="number" value="10" min="1" style="width:48px"> ms</label>
     </div>
     <h3>Biểu đồ thời gian</h3><div id="gantt"></div>
+    <h3>Máy quay (góc nhìn video)</h3><div id="cams"></div>
     <h3>Kết quả</h3><div id="report"></div>
   </aside>
 </main>
@@ -195,7 +196,7 @@ new ResizeObserver(resize).observe(view);
 const S = { nodes: [], steps: [], sel: null, plan: null, t: 0, playing: false, homeContacts: new Set(), sweep: null,
   bodyMode: false, bsel: new Map(), bodyUid: 1,      // bsel: id chi tiết -> Set id khối đang chọn
   stepTrees: [], grpName: '', stepSel: new Set(),
-  lanes: [{ id: 'main', name: 'Chính' }], axClosed: new Set(), grpOpen: new Set(), msel: new Set(), lane: 'main', cycles: 1 };   // luồng chạy song song, luồng đang xem, số vòng lặp                     // stepTrees: cây lắp ráp STEP, nút { n: tên, b: [id khối], c: [con] }
+  lanes: [{ id: 'main', name: 'Chính' }], axClosed: new Set(), grpOpen: new Set(), msel: new Set(), lane: 'main', cycles: 1, cams: [], camOn: true };   // luồng chạy song song, luồng đang xem, số vòng lặp                     // stepTrees: cây lắp ráp STEP, nút { n: tên, b: [id khối], c: [con] }
 let uid = 1;
 const byId = id => S.nodes.find(n => n.id === id);
 const axes = () => S.nodes.filter(n => n.type === 'axis');
@@ -1129,7 +1130,7 @@ const num = (value, on, extra = {}) => el('input', { type: 'number', step: 'any'
 const row = (label, ...inputs) => el('div', { className: 'prow' }, el('label', { textContent: label }), ...inputs);
 const vec3 = (arr, on) => [0, 1, 2].map(i => num(arr[i], v => { arr[i] = v; on(); }, { style: 'width:62px' }));
 
-function refreshAll() { renderTree(); renderProps(); renderJog(); renderCJog(); renderGroup(); renderStepTree(); replan(); showHits(); $('hint').style.display = S.nodes.length ? 'none' : ''; }
+function refreshAll() { renderTree(); renderProps(); renderJog(); renderCJog(); renderGroup(); renderStepTree(); replan(); renderCams(); showHits(); $('hint').style.display = S.nodes.length ? 'none' : ''; }
 function select(n) { S.sel = n; S.msel.clear(); renderTree(); renderProps(); showHits(); }
 
 function renderTree() {
@@ -1698,7 +1699,7 @@ function del(n) {
 }
 function clearAll() {
   for (const n of S.nodes) { n.outer.removeFromParent(); n.mesh?.geometry.dispose(); }
-  S.nodes = []; S.steps = []; S.sel = null; S.msel.clear(); S.t = 0; S.playing = false; S.bsel.clear(); S.stepTrees = []; S.lanes = [{ id: 'main', name: 'Chính' }]; S.lane = 'main'; S.cycles = 1; S.projName = null; S.stepSel.clear(); updPlay();
+  S.nodes = []; S.steps = []; S.sel = null; S.msel.clear(); S.t = 0; S.playing = false; S.bsel.clear(); S.stepTrees = []; S.lanes = [{ id: 'main', name: 'Chính' }]; S.lane = 'main'; S.cycles = 1; S.projName = null; S.cams = []; S.stepSel.clear(); updPlay();
 }
 // obj: cả máy (mặc định) hoặc một chi tiết (bấm đúp ở cây) - phóng tới, giữ hướng nhìn hiện tại khi phóng tới chi tiết
 function fit(obj = world) {
@@ -2218,7 +2219,7 @@ async function saveProject() {
     ? { id: n.id, type: 'part', name: n.name, parent: n.parent, pos: n.pos, rot: n.rot, color: n.color, faded: n.faded, hidden: n.hidden, noRide: n.noRide || undefined, rideOn: n.rideOn || undefined,
         tri: toB64(n.mesh.geometry.attributes.position.array), bodies: toB64(n.triBody), cols: n.triCol ? toB64(n.triCol) : undefined, cad: n.cad }
     : { id: n.id, type: 'axis', name: n.name, parent: n.parent, kind: n.kind, pivot: n.pivot, dir: n.dir, min: n.min, max: n.max, speed: n.speed, accel: n.accel, tcp: n.tcp });
-  const blob = new Blob([JSON.stringify({ app: 'mo-phong-stl', version: 2, name: S.projName, nodes, steps: S.steps, lanes: S.lanes, cycles: S.cycles, ride: S.ride, stepTrees: S.stepTrees })], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ app: 'mo-phong-stl', version: 2, name: S.projName, nodes, steps: S.steps, lanes: S.lanes, cycles: S.cycles, ride: S.ride, stepTrees: S.stepTrees, cams: S.cams, camOn: S.camOn })], { type: 'application/json' });
   S.nodes.forEach(snap);                       // giá trị đã lưu thành giá trị ban đầu mới
   showHits();
   const a = el('a', { href: URL.createObjectURL(blob), download: S.projName + '.json' });
@@ -2239,7 +2240,7 @@ async function loadProject(file) {
     uid = Math.max(0, ...S.nodes.map(n => parseInt(n.id.slice(1)) || 0)) + 1;
     S.bodyUid = 1 + Math.max(0, ...parts().map(p => p.triBody.reduce((a, b) => a > b ? a : b, 0)));
     S.steps = d.steps || []; S.lanes = d.lanes?.length ? d.lanes : [{ id: 'main', name: 'Chính' }]; S.lane = S.lanes[0].id; S.cycles = d.cycles || 1; S.ride = d.ride !== false; S.stepSel.clear();
-    S.stepTrees = d.stepTrees || []; S.projName = d.name || null;
+    S.stepTrees = d.stepTrees || []; S.projName = d.name || null; S.cams = d.cams || []; S.camOn = d.camOn !== false;
     rebuild(); fit();
   } catch (e) { alert('Không mở được dự án: ' + e.message); }
 }
@@ -2353,7 +2354,7 @@ $('btnRec').onclick = async () => {
   const t0 = performance.now();
   try {
     for (let k = 0; k < nF && !rec.stop; k++) {
-      setTime(Math.min(S.plan.total, k / FPS * spd));
+      setTime(Math.min(S.plan.total, k / FPS * spd)); applyCam(S.t);
       controls.update(); renderer.render(scene, camera);
       g.drawImage(renderer.domElement, 0, 0);
       const lab = `${S.t.toFixed(2)} / ${S.plan.total.toFixed(2)} s` + (spd !== 1 ? `   (x${spd})` : '');
@@ -2378,7 +2379,51 @@ $('btnRec').onclick = async () => {
   alert(`Đã lưu video "${name}" (${(blob.size / 1048576).toFixed(1)} MB${early}) vào thư mục tải về của trình duyệt (thường là Downloads). Nhấn Ctrl + J để xem danh sách tải về.`
     + (ext !== 'mp4' ? '\n\nTrình duyệt này không ghi được MP4 nên đã ghi WebM. Chrome / Edge bản mới ghi được MP4.' : ''));
 };
-$('tsl').oninput = e => { S.playing = false; updPlay(); setTime(+e.target.value); };
+$('tsl').oninput = e => { S.playing = false; updPlay(); setTime(+e.target.value); applyCam(S.t); };
+
+// Máy quay: các góc nhìn ghi theo mốc thời gian chu trình. Khi bật, lúc Chạy / kéo thanh thời gian / Xuất video,
+// camera lướt mượt giữa hai góc liền kề (xoay quanh điểm nhìn, zoom theo tỉ lệ), trước góc đầu và sau góc cuối thì đứng yên.
+function camAt(t) {
+  const c = S.cams; if (!c.length) return null;
+  const V = a => new THREE.Vector3().fromArray(a);
+  if (t <= c[0].t) return { p: V(c[0].p), q: V(c[0].q) };
+  const L = c[c.length - 1]; if (t >= L.t) return { p: V(L.p), q: V(L.q) };
+  const i = c.findIndex(k => k.t > t), A = c[i - 1], B = c[i];
+  let s = (t - A.t) / (B.t - A.t); s = s * s * (3 - 2 * s);                         // nhanh dần rồi chậm dần
+  const qa = V(A.q), qb = V(B.q), q = qa.clone().lerp(qb, s);
+  const sa = new THREE.Spherical().setFromVector3(V(A.p).sub(qa)), sb = new THREE.Spherical().setFromVector3(V(B.p).sub(qb));
+  let dT = sb.theta - sa.theta; dT = Math.atan2(Math.sin(dT), Math.cos(dT));        // xoay theo đường ngắn
+  const sp = new THREE.Spherical(sa.radius * Math.pow(sb.radius / sa.radius, s), sa.phi + (sb.phi - sa.phi) * s, sa.theta + dT * s);
+  return { p: new THREE.Vector3().setFromSpherical(sp).add(q), q };
+}
+function applyCam(t) {
+  if (!S.camOn) return;
+  const v = camAt(t); if (!v) return;
+  camera.position.copy(v.p); controls.target.copy(v.q); controls.update();
+}
+function renderCams() {
+  const box = $('cams'); box.innerHTML = '';
+  const add = () => {
+    const k = { t: Math.round(S.t * 100) / 100, p: camera.position.toArray(), q: controls.target.toArray() };
+    S.cams = S.cams.filter(c => Math.abs(c.t - k.t) > 1e-6); S.cams.push(k); S.cams.sort((a, b) => a.t - b.t); renderCams();
+  };
+  const on = el('input', { type: 'checkbox', checked: S.camOn, onchange: e => { S.camOn = e.target.checked; applyCam(S.t); } });
+  box.append(
+    el('div', { className: 'muted', textContent: 'Xoay / zoom khung 3D tới góc muốn, kéo thanh thời gian tới lúc cần, rồi bấm "+ Ghi góc". Giữa hai góc camera lướt mượt; áp dụng khi Chạy, kéo thanh thời gian và Xuất video.' }),
+    el('div', { style: 'margin:4px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+      el('button', { className: 'pri', textContent: '+ Ghi góc', title: 'Ghi góc nhìn hiện tại tại thời điểm đang đứng trên thanh thời gian', onclick: add }),
+      el('label', {}, on, ' Camera theo các góc đã ghi'),
+      S.cams.length ? el('button', { textContent: 'Xoá hết', onclick: () => { if (confirm('Xoá hết các góc máy quay?')) { S.cams = []; renderCams(); } } }) : ''));
+  if (!S.cams.length) { box.append(el('div', { className: 'muted', textContent: 'Chưa có góc nào: video quay theo góc nhìn hiện tại, đứng yên.' })); return; }
+  S.cams.forEach((k, i) => box.append(el('div', { style: 'display:flex;gap:6px;align-items:center;margin:2px 0' },
+    el('span', { textContent: `Góc ${i + 1}`, style: 'width:48px' }),
+    el('input', { type: 'number', value: k.t, step: 0.1, min: 0, style: 'width:70px', title: 'Thời điểm (s) camera tới góc này',
+      onchange: e => { k.t = Math.max(0, +e.target.value || 0); S.cams.sort((a, b) => a.t - b.t); renderCams(); } }), 's',
+    el('button', { textContent: 'Xem', title: 'Đưa thanh thời gian và camera tới góc này', onclick: () => {
+      S.playing = false; updPlay(); setTime(k.t); camera.position.fromArray(k.p); controls.target.fromArray(k.q); controls.update(); } }),
+    el('button', { textContent: 'Cập nhật', title: 'Ghi đè bằng góc nhìn hiện tại', onclick: () => { k.p = camera.position.toArray(); k.q = controls.target.toArray(); } }),
+    el('button', { textContent: '✕', title: 'Xoá góc này', onclick: () => { S.cams.splice(i, 1); renderCams(); } }))));
+}
 
 // Điểm click: toạ độ điểm và tâm khối chứa điểm đó, đổi về hệ toạ độ máy ở home (dùng làm tâm trục)
 const pickMark = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)),
@@ -2628,7 +2673,7 @@ function loop(now) {
     if (t >= S.plan.total) {
       if ($('loopChk').checked) t = 0; else { t = S.plan.total; S.playing = false; updPlay(); }
     }
-    setTime(t);
+    setTime(t); applyCam(t);
   }
   controls.update();
   updSelBox();
