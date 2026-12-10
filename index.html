@@ -1,0 +1,2633 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mô phỏng STL – máy & robot</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;height:100vh;display:grid;grid-template-rows:44px 1fr 46px;font:13px/1.35 Segoe UI,Arial,sans-serif;background:#15181d;color:#d8dee6}
+  header,footer{display:flex;align-items:center;gap:6px;padding:0 10px;background:#20252d;border-bottom:1px solid #2e3540}
+  footer{border-top:1px solid #2e3540;border-bottom:0}
+  button,.btn,select,input{font:inherit;color:inherit;background:#2b323d;border:1px solid #3c4552;border-radius:4px;padding:3px 8px}
+  button,.btn{cursor:pointer}
+  button:hover,.btn:hover{background:#354050}
+  .pri{background:#2563eb;border-color:#2563eb}
+  input[type=number]{width:72px;padding:2px 4px}
+  input[type=checkbox]{padding:0}
+  main{display:grid;grid-template-columns:320px 1fr var(--rw,460px);min-height:0;position:relative}
+  #splitR{position:absolute;top:0;bottom:0;right:calc(var(--rw,460px) - 3px);width:6px;cursor:col-resize;z-index:5}
+  #splitR:hover,#splitR.on{background:#3b82f680}
+  .act{display:grid;grid-template-columns:1fr 1fr;gap:2px;min-width:72px}.act .wsel{grid-column:1/-1;width:100%;max-width:none;min-width:0;font-size:11px;padding:1px}.act select.ins{width:100%}
+  aside{overflow:auto;border-right:1px solid #2e3540;padding:8px}
+  aside.r{border-right:0;border-left:1px solid #2e3540}
+  h3{margin:10px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#8b97a8}
+  h3:first-child{margin-top:0}
+  .muted{color:#7d8896}
+  .ok{color:#4ade80}.bad{color:#f87171;font-weight:600}
+  .tn{padding:3px 6px;border-radius:4px;cursor:pointer;white-space:nowrap}
+  .tn:hover{background:#262d37}.tn.sel{background:#1e3a8a}
+  .ic{display:inline-block;width:16px;text-align:center;margin-right:4px}
+  .ic.linear{color:#60a5fa}.ic.rotary{color:#f59e0b}
+  .prow{display:flex;align-items:center;gap:4px;margin:4px 0}
+  .prow>label{width:110px;flex:none;color:#9aa5b4}
+  .prow input:not([type=number]):not([type=color]),.prow select{flex:1;min-width:0}
+  .jrow{display:grid;grid-template-columns:90px 1fr 70px 18px;gap:4px;align-items:center;margin:3px 0}
+  .jrow input{width:100%;min-width:0}
+  .jrow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #view{position:relative;min-width:0;min-height:0}
+  #view canvas{display:block}
+  #hitInfo{position:absolute;left:10px;top:8px;padding:4px 8px;background:#000a;border-radius:4px}
+  #hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#7d8896;font-size:15px;text-align:center}
+  table{border-collapse:collapse;width:100%}
+  td,th{padding:2px 3px;border-bottom:1px solid #2a313b;text-align:left;font-weight:normal}
+  th{color:#8b97a8;font-size:12px}
+  td input[type=number]{width:62px}
+  td select{max-width:105px}
+  td .nm{width:100%;min-width:60px}
+  .sm{padding:0 5px}
+  #gantt{position:relative;margin-left:140px;min-height:20px;cursor:crosshair;border-left:1px solid #3c4552}
+  .grow{position:relative;height:16px}
+  .glab{position:absolute;right:100%;width:136px;padding-right:6px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:#9aa5b4}
+  .gbar{position:absolute;top:3px;height:10px;border-radius:2px;background:#3b82f6}
+  .gbar.rotary{background:#f59e0b}.gbar.wait{background:#6b7280}.gbar.grip{background:#10b981}
+  .gbar.wsig{background:repeating-linear-gradient(45deg,#ef4444 0 3px,#7f1d1d 3px 6px)}.gbar.sig{background:#a855f7;min-width:3px}
+  .gbar.cyc1{opacity:.75}
+  #lanes{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:0 0 6px}
+  .lane{padding:2px 8px;border-radius:12px}.lane.on{background:#3b82f6;color:#fff;border-color:#3b82f6}
+  .gwarn{color:#f87171;font-size:12px}
+  .gripc{display:flex;flex-direction:column;gap:2px}.gripc select{max-width:130px}
+  .dragh{cursor:grab;white-space:nowrap;user-select:none}
+  #steps tr.dragging{opacity:.4}
+  #steps tr.ssel td{background:#1e3a5f}
+  #steps tr.dropB td{box-shadow:inset 0 2px 0 #3b82f6}
+  #steps tr.dropA td{box-shadow:inset 0 -2px 0 #3b82f6}
+  select.ins{width:34px;padding:0 2px;font-weight:bold}
+  .rcell{min-width:140px}.rpose{font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .cjr{display:grid;grid-template-columns:28px 24px 1fr 24px 18px;gap:3px;align-items:center;margin:2px 0}
+  .cjr input{width:100%;min-width:0}
+  #cjMsg{font-size:12px;margin-top:4px}
+  .gcol{position:absolute;top:0;bottom:0;background:#ef444440;border-left:1px solid #ef4444}
+  .gcur{position:absolute;top:0;bottom:0;width:2px;background:#e5e7eb;pointer-events:none}
+  .tact{font-size:16px;margin:4px 0}
+  .hit{padding:2px 4px;cursor:pointer;border-radius:3px}.hit:hover{background:#3a1f24}
+  #tsl{flex:1}
+  #pickInfo{position:absolute;left:10px;bottom:8px;padding:4px 8px;background:#000a;border-radius:4px;display:none;font-size:12px;line-height:1.5}
+  #ctx{position:fixed;z-index:20;display:none;min-width:200px;background:#1f252e;border:1px solid #3a4350;border-radius:6px;padding:4px;box-shadow:0 6px 20px #0008}
+  #ctx div{padding:5px 10px;border-radius:4px;cursor:pointer;white-space:nowrap}
+  #ctx div:hover{background:#2b3442}
+  #ctx .t{color:#7d8896;cursor:default;font-size:11px}#ctx .t:hover{background:none}
+  aside h3{cursor:pointer;user-select:none}
+  aside h3::before{content:'▾ '}aside h3.closed::before{content:'▸ '}
+  .folded{display:none !important}
+  #hid .prow span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #rect{position:fixed;border:1px dashed #f59e0b;background:#f59e0b22;display:none;pointer-events:none;z-index:9}
+  #grp .prow button{flex:1}
+  #stree{max-height:300px;overflow:auto}
+  #stree .tn{padding:1px 4px}
+  #stree .tg, #tree .tg{display:inline-block;width:14px;color:#7d8896}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"
+}}
+</script>
+</head>
+<body>
+<header>
+  <label class="btn pri" title="STEP giữ cây lắp ráp và tên chi tiết; lần đầu nạp STEP cần mạng để tải bộ đọc OpenCascade (~10 MB)">+ Thêm STL / STEP<input id="fileStl" type="file" accept=".stl,.stp,.step" multiple hidden></label>
+  <select id="unit" title="Đơn vị của file STL"><option value="1">STL: mm</option><option value="1000">STL: m</option><option value="25.4">STL: inch</option></select>
+  <select id="meshQ" title="Độ mịn lưới khi nạp STEP. Thô: nhanh, nhẹ, đủ để mô phỏng va chạm. Mịn: đẹp hơn nhưng chậm và nặng hơn."><option value="coarse">Lưới STEP: thô</option><option value="medium" selected>Lưới STEP: vừa</option><option value="fine">Lưới STEP: mịn</option></select>
+  <button id="btnLin">+ Trục thẳng</button>
+  <button id="btnRot">+ Trục xoay / khớp</button>
+  <span style="width:12px"></span>
+  <button id="btnSample">Máy mẫu</button>
+  <button id="btnSave">Lưu dự án</button>
+  <label class="btn">Mở dự án<input id="fileJson" type="file" accept=".json" hidden></label>
+  <button id="btnFit">Vừa màn hình</button>
+  <button id="btnBody" title="Chọn từng khối (solid) trong file STL để gom thành chi tiết. Phím tắt: B">Chọn khối (B)</button>
+  <span style="flex:1"></span>
+  <label title="Các chi tiết đã chạm nhau ở vị trí home (lắp ghép, khớp nối) không tính là va chạm"><input id="ignHome" type="checkbox" checked> Bỏ qua cặp chạm sẵn ở home</label>
+  <label title="Tắt hẳn việc kiểm va chạm: có chạm cũng không tô đỏ, không báo (vd khi chỉ cần xem chuyển động, tính tact)"><input id="noHit" type="checkbox"> Bỏ qua mọi va chạm</label>
+  <label title="Ẩn các mũi tên chỉ hướng của trục thẳng / trục xoay trên hình"><input id="noArrow" type="checkbox"> Ẩn hướng trục</label>
+</header>
+<main>
+  <div id="splitR" title="Kéo để đổi độ rộng cột bên phải (bảng bước). Bấm đúp: về mặc định"></div>
+  <aside>
+    <h3>Cây chi tiết & trục</h3><div id="tree"></div>
+    <h3 id="hidH" data-k="hid">Chi tiết đang ẩn</h3><div id="hid"></div>
+    <h3>Gom khối</h3><div id="grp"></div>
+    <h3>Cây lắp ráp STEP</h3><div id="stree"></div>
+    <h3>Thuộc tính</h3><div id="props"></div>
+    <h3>Jog tay (teach)</h3><div id="jog"></div>
+    <h3>Jog tool robot (X Y Z RX RY RZ)</h3><div id="cjog"></div>
+  </aside>
+  <div id="view"><div id="hint">Kéo thả file STL / STEP vào đây, hoặc bấm <b>&nbsp;Máy mẫu&nbsp;</b> để thử.</div><div id="hitInfo"></div><div id="pickInfo"></div><div id="rect"></div><div id="ctx"></div></div>
+  <aside class="r">
+    <h3>Chu trình (sequence)</h3>
+    <div id="lanes"></div>
+    <table><thead><tr><th>#</th><th title="Chạy song song với bước trên">∥</th><th>Tên</th><th>Trục / Đích</th><th>t (s)</th><th></th></tr></thead><tbody id="steps"></tbody></table>
+    <div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap">
+      <button id="btnStep">+ Bước</button>
+      <button id="btnDelSteps" style="display:none" title="Xoá các bước đang chọn (phím Delete)"></button>
+      <button id="btnTeach" title="Thêm bước đưa các trục từ vị trí cuối chu trình tới vị trí đang jog">+ Teach vị trí hiện tại</button>
+      <button id="btnSweep" class="pri">Quét va chạm</button>
+      <label class="muted">bước quét <input id="dt" type="number" value="10" min="1" style="width:48px"> ms</label>
+    </div>
+    <h3>Biểu đồ thời gian</h3><div id="gantt"></div>
+    <h3>Kết quả</h3><div id="report"></div>
+  </aside>
+</main>
+<footer>
+  <button id="btnPlay" style="width:70px">▶ Chạy</button>
+  <button id="btnStop">⏹</button>
+  <input id="tsl" type="range" min="0" max="1" step="0.001" value="0">
+  <span id="tlab" style="width:150px;text-align:right">0.000 / 0.000 s</span>
+  <select id="spd"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select>
+  <label><input id="loopChk" type="checkbox"> Lặp</label>
+  <button id="btnRec" title="Ghi một vòng chu trình ra file video (MP4, 30 khung/giây) theo góc nhìn và tốc độ đang chọn. Bấm lần nữa để huỷ.">⏺ Xuất video</button>
+</footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+THREE.Object3D.DEFAULT_UP.set(0, 0, 1);          // máy dùng trục Z hướng lên
+const DEG = Math.PI / 180;
+const $ = id => document.getElementById(id);
+const WAIT = '__wait', GRIP = '__grip', REL = '__release';      // bước chờ, gắp vật, nhả vật
+const SIG = '__signal', WSIG = '__waitsig';   // báo tín hiệu / chờ tín hiệu giữa các luồng: st.sig = tên tín hiệu
+const ROBOT = '__robot';   // bước robot tới một điểm teach: st.robot = trục có TCP, st.q = { id khớp: góc }, st.pose = toạ độ tool lúc teach
+
+// ---------- Cảnh 3D ----------
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1d2127);
+const camera = new THREE.PerspectiveCamera(45, 1, 1, 100000);
+camera.position.set(1500, -1800, 1200);
+const controls = new OrbitControls(camera, renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(1, -2, 3); scene.add(sun);
+const grid = new THREE.GridHelper(4000, 40, 0x555555, 0x333333); grid.rotation.x = Math.PI / 2; scene.add(grid);
+scene.add(new THREE.AxesHelper(200));
+const world = new THREE.Group(); scene.add(world);
+function resize() {
+  const r = view.getBoundingClientRect();
+  renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+
+// ---------- Dữ liệu ----------
+// Quy ước: mọi toạ độ (vị trí chi tiết, tâm và hướng trục) nhập theo hệ toạ độ máy, ở tư thế home (mọi trục = 0).
+const S = { nodes: [], steps: [], sel: null, plan: null, t: 0, playing: false, homeContacts: new Set(), sweep: null,
+  bodyMode: false, bsel: new Map(), bodyUid: 1,      // bsel: id chi tiết -> Set id khối đang chọn
+  stepTrees: [], grpName: '', stepSel: new Set(),
+  lanes: [{ id: 'main', name: 'Chính' }], axClosed: new Set(), grpOpen: new Set(), msel: new Set(), lane: 'main', cycles: 1 };   // luồng chạy song song, luồng đang xem, số vòng lặp                     // stepTrees: cây lắp ráp STEP, nút { n: tên, b: [id khối], c: [con] }
+let uid = 1;
+const byId = id => S.nodes.find(n => n.id === id);
+const axes = () => S.nodes.filter(n => n.type === 'axis');
+const parts = () => S.nodes.filter(n => n.type === 'part');
+const COLORS = ['#94a3b8', '#60a5fa', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c', '#2dd4bf'];
+
+// Hình học luôn để dạng không chỉ số (non-indexed): tam giác t = đỉnh 3t..3t+2, triBody[t] = số khối của tam giác đó.
+// cols (tuỳ chọn): màu RGB 0..255 của từng tam giác (màu theo CAD), dạng Uint8Array dài 3 × số tam giác
+function makeGeom(pos, cols) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (cols) {
+    const c = new Uint8Array(cols.length * 3);
+    for (let t = 0, nt = cols.length / 3; t < nt; t++) {
+      const r = cols[t * 3], gg = cols[t * 3 + 1], b = cols[t * 3 + 2];
+      for (let j = t * 9; j < t * 9 + 9; j += 3) { c[j] = r; c[j + 1] = gg; c[j + 2] = b; }
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3, true));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function prepGeom(g) { g.computeBoundingBox(); g.computeBoundsTree(); return g; }
+function addPart(name, geom, o = {}) {
+  if (geom.index) geom = geom.toNonIndexed();
+  prepGeom(geom);
+  const n = { id: o.id || 'n' + uid++, type: 'part', name, parent: o.parent || null,
+    pos: o.pos || [0, 0, 0], rot: o.rot || [0, 0, 0], color: o.color || COLORS[parts().length % COLORS.length],
+    faded: !!o.faded, hidden: !!o.hidden, noRide: !!o.noRide, rideOn: o.rideOn || null };
+  n.triBody = o.bodies || new Int32Array(geom.attributes.position.count / 3).fill(S.bodyUid++);
+  n.nb = new Set(n.triBody).size;
+  n.triCol = o.cols || null; n.cad = o.cad ?? !!n.triCol;          // cad: tô theo màu CAD thay cho màu chung
+  n.mat = new THREE.MeshStandardMaterial({ color: n.color, metalness: 0.15, roughness: 0.65, side: THREE.DoubleSide });
+  n.mesh = new THREE.Mesh(geom, n.mat);
+  n.mesh.userData.node = n;
+  n.outer = new THREE.Group(); n.outer.add(n.mesh);
+  applyLook(n);
+  S.nodes.push(n);
+  snap(n);
+  return n;
+}
+function applyLook(n) {
+  n.mat.transparent = n.faded; n.mat.opacity = n.faded ? 0.18 : 1; n.mat.depthWrite = !n.faded; n.mat.needsUpdate = true;
+  n.mesh.visible = !n.hidden;
+  const vc = !!(n.cad && n.triCol);
+  n.mat.vertexColors = vc; n.mat.color.set(vc ? 0xffffff : n.color);
+}
+function replaceGeom(p, pos, bodies, cols) {
+  p.mesh.geometry.dispose();
+  p.mesh.geometry = prepGeom(makeGeom(pos, cols)); p.triCol = cols || null;
+  p.triBody = bodies; p.nb = new Set(bodies).size; p.cent = null;
+}
+function removePart(p) {
+  p.outer.removeFromParent(); p.mesh.geometry.dispose();
+  S.nodes = S.nodes.filter(x => x !== p); S.bsel.delete(p.id); S.msel.delete(p);
+  if (S.sel === p) S.sel = null;
+}
+function addAxis(o = {}) {
+  const n = Object.assign({ id: 'n' + uid++, type: 'axis', name: 'Trục ' + (axes().length + 1), parent: null, kind: 'linear',
+    pivot: [0, 0, 0], dir: [1, 0, 0], min: -500, max: 500, speed: 500, accel: 2000, value: 0 }, o);
+  n.value = 0;
+  n.outer = new THREE.Group(); n.moving = new THREE.Group(); n.outer.add(n.moving);
+  n.arrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 150, 0x3b82f6, 40, 20);
+  n.outer.add(n.arrow);
+  S.nodes.push(n);
+  snap(n);
+  return n;
+}
+// Giá trị ban đầu để nút "Khôi phục": chụp lúc tạo, lúc mở dự án và mỗi lần Lưu dự án.
+const SNAP_KEYS = { axis: ['kind', 'pivot', 'dir', 'min', 'max', 'speed', 'accel', 'parent'], part: ['pos', 'rot', 'color', 'cad', 'faded', 'hidden', 'parent'] };
+const SNAP_LABEL = { kind: 'Loại', pivot: 'Tâm X Y Z', dir: 'Hướng X Y Z', min: 'Hành trình min', max: 'Hành trình max', speed: 'Tốc độ', accel: 'Gia tốc',
+  parent: 'Gắn vào trục', pos: 'Dời X Y Z', cad: 'Màu CAD', rot: 'Xoay X Y Z', color: 'Màu', faded: 'Mờ', hidden: 'Ẩn' };
+function snap(n) { n.orig = JSON.parse(JSON.stringify(Object.fromEntries(SNAP_KEYS[n.type].map(k => [k, n[k] ?? null])))); }
+function snapDiff(n) {
+  const show = (k, v) => k === 'parent' ? (v ? byId(v)?.name || '?' : '(nền)') : Array.isArray(v) ? v.join(', ') : String(v);
+  return SNAP_KEYS[n.type].filter(k => JSON.stringify(n[k] ?? null) !== JSON.stringify(n.orig[k]))
+    .map(k => `${SNAP_LABEL[k]}: ${show(k, n[k])}  →  ${show(k, n.orig[k])}`);
+}
+function restore(n) {
+  const d = snapDiff(n);
+  if (!d.length) { alert(`"${n.name}" đang ở đúng giá trị ban đầu.`); return; }
+  if (!confirm(`Đưa "${n.name}" về giá trị ban đầu?\n\n${d.join('\n')}`)) return;
+  for (const k of SNAP_KEYS[n.type]) n[k] = JSON.parse(JSON.stringify(n.orig[k]));
+  if (n.parent && !byId(n.parent)) n.parent = null;          // trục cha đã bị xoá
+  if (n.type === 'part') { n.mat.color.set(n.color); applyLook(n); }
+  if (n.type === 'axis') n.value = Math.min(n.max, Math.max(n.min, n.value));
+  rebuild();
+}
+function dirVec(a) {
+  const v = new THREE.Vector3().fromArray(a.dir);
+  return v.lengthSq() > 0 ? v.normalize() : new THREE.Vector3(1, 0, 0);
+}
+function depth(n) { return n.parent ? depth(byId(n.parent)) + 1 : 0; }
+function isDesc(a, n) { for (let p = a.parent; p; p = byId(p).parent) if (p === n.id) return true; return false; }
+
+// Dựng lại cây 3D: đặt mọi thứ ở home rồi gắn vào trục cha mà giữ nguyên vị trí thế giới.
+function rebuild() {
+  for (const n of S.nodes) {
+    n.outer.removeFromParent();
+    n.outer.matrixAutoUpdate = true;          // bỏ vị trí gắp / nhả đang áp (ma trận đặt tay), về home thật
+    n.outer.position.set(0, 0, 0); n.outer.quaternion.identity();
+    if (n.type === 'axis') {
+      n.outer.position.fromArray(n.pivot);
+      n.moving.position.set(0, 0, 0); n.moving.quaternion.identity();
+      n.arrow.setDirection(dirVec(n));
+      n.arrow.setColor(n.kind === 'linear' ? 0x3b82f6 : 0xf59e0b);
+      n.arrow.visible = !$('noArrow').checked;
+    } else {
+      n.outer.position.fromArray(n.pos);
+      n.outer.rotation.set(n.rot[0] * DEG, n.rot[1] * DEG, n.rot[2] * DEG);
+    }
+    world.add(n.outer);
+  }
+  world.updateMatrixWorld(true);
+  for (const p of parts()) p.home = p.mesh.matrixWorld.clone();   // vị trí ở home, dùng đổi điểm click về toạ độ home
+  [...S.nodes].sort((a, b) => depth(a) - depth(b)).forEach(n => { if (n.parent) byId(n.parent).moving.attach(n.outer); });
+  computeHomeContacts();
+  applyValues();
+  refreshAll();
+}
+function setAxisPose(a) {
+  const d = dirVec(a);
+  if (a.kind === 'linear') { a.moving.position.copy(d).multiplyScalar(a.value); a.moving.quaternion.identity(); }
+  else { a.moving.position.set(0, 0, 0); a.moving.quaternion.setFromAxisAngle(d, a.value * DEG); }
+}
+// t: thời điểm chu trình, để đặt các vật đang được gắp / đã nhả; grips = false: bỏ qua gắp nhả (tư thế gốc)
+function applyValues(t = S.t, grips = true) {
+  for (const a of axes()) setAxisPose(a);
+  for (const p of parts()) p.outer.matrixAutoUpdate = true;
+  world.updateMatrixWorld(true);
+  S.gripT = grips ? t : -1;
+  if (grips) applyGrips(t);
+}
+
+// ---------- Gắp / nhả vật ----------
+// Bước "Gắp": từ cuối bước, vật đi theo trục tool (giữ nguyên vị trí tương đối lúc gắp).
+// Bước "Nhả": từ cuối bước, vật đứng yên tại chỗ vừa nhả. Đầu chu trình mọi vật về chỗ cũ.
+// S.grips: id vật -> các mốc [{ t, tool, rel }] (đang gắp) hoặc [{ t, W, touch }] (đã nhả, touch: cặp chạm lúc đặt xuống)
+const natWorld = p => new THREE.Matrix4().compose(p.outer.position, p.outer.quaternion, p.outer.scale).premultiply(p.outer.parent.matrixWorld);
+function gripSeg(pid, t) {
+  const segs = S.grips?.get(pid); if (!segs) return null;
+  let s = null; for (const x of segs) if (x.t <= t + 1e-9) s = x;
+  return s;
+}
+// Vật nằm trên (tray trên chồng tray, hàng trên tray) tự đi theo vật bên dưới: mốc { t, tool: id chi tiết bên dưới, rel, ride: true }.
+// Chỉ cần gắp vật dưới cùng; khi một vật được gắp riêng thì nó rời chỗ, khi nhả xuống thì tự nằm lên vật bên dưới chỗ nhả (nếu có).
+const toolMat = s => { const x = byId(s.tool); return s.ride ? x.outer.matrixWorld : x.moving.matrixWorld; };
+function applyGrips(t) {
+  if (!S.grips?.size) return;
+  const act = [];
+  for (const pid of S.grips.keys()) { const p = byId(pid), s = gripSeg(pid, t); if (p && s && (!s.tool || byId(s.tool))) act.push([p, s]); }
+  const lvl = new Map(act.map(([p, s]) => [p.id, s]));
+  const rank = p => { let k = 0; for (let s = lvl.get(p.id); s?.ride && k < 50; s = lvl.get(s.tool)) k++; return k; };
+  act.sort((a, b) => rank(a[0]) - rank(b[0]));                 // vật bên dưới đặt trước, vật nằm trên đặt sau
+  for (const [p, s] of act) {
+    const W = s.tool ? toolMat(s).clone().multiply(s.rel) : s.W;
+    p.outer.matrixAutoUpdate = false;
+    p.outer.matrix.copy(p.outer.parent.matrixWorld).invert().multiply(W);
+    p.outer.updateMatrixWorld(true);
+  }
+}
+// Chi tiết S mà R đang nằm lên (hộp bao theo thế giới): tâm R lọt trong mặt S, đáy R cao hơn đáy S và không cao hơn mặt S quá 3 mm,
+// R không to hơn S. Không tính chi tiết đứng yên mãi (không gắn trục, không bao giờ được gắp), vd khung máy.
+// Ở home, R chỉ nằm lên S khi cùng gắn một trục (hoặc R không gắn trục), để không đè lên chuyển động vốn có của R.
+function supportOf(R, box, moved, follow, skip) {
+  const b = box.get(R), c = b.getCenter(new THREE.Vector3()), aR = (b.max.x - b.min.x) * (b.max.y - b.min.y);
+  let best = null;
+  for (const Sp of parts()) {
+    if (Sp === R || Sp.hidden || skip.has(Sp) || (!Sp.parent && !moved.has(Sp.id)) || !follow(Sp)) continue;
+    const s = box.get(Sp);
+    if (c.x < s.min.x || c.x > s.max.x || c.y < s.min.y || c.y > s.max.y) continue;
+    if (b.min.z < s.min.z + 0.5 || b.min.z > s.max.z + 3) continue;          // đáy R cao hơn đáy S (hàng nằm lọt hốc tray vẫn tính)
+    if (aR > 1.2 * (s.max.x - s.min.x) * (s.max.y - s.min.y)) continue;
+    if (!best || s.max.z > box.get(best).max.z) best = Sp;
+  }
+  return best;
+}
+function precomputeGrips() {
+  S.grips = new Map();
+  const ev = (S.plan.grips || []).filter(e => byId(e.part)?.type === 'part' && (e.mode === 'release' || byId(e.tool)?.type === 'axis'));
+  const moved = new Set(ev.map(e => e.part));
+  const keepT = S.t, keep = axes().map(a => a.value);      // giữ nguyên vị trí đang jog
+  const boxes = () => new Map(parts().map(p => [p, new THREE.Box3().setFromObject(p.mesh)]));
+  const riders = q => [...S.grips].filter(([, sg]) => sg.length && sg[sg.length - 1].ride && sg[sg.length - 1].tool === q.id).map(([id]) => byId(id));
+  const above = (q, acc = new Set()) => { for (const r of riders(q)) if (!acc.has(r)) { acc.add(r); above(r, acc); } return acc; };
+  const ride = (R, Sp, t) => { let sg = S.grips.get(R.id); if (!sg) S.grips.set(R.id, sg = []);
+    sg.push({ t, tool: Sp.id, ride: true, rel: Sp.outer.matrixWorld.clone().invert().multiply(R.outer.matrixWorld) }); };
+  // ở home: mỗi vật nằm lên vật nào (vật chỉ đi theo vật bên dưới nếu bình thường nó cũng đi theo cùng trục đó hoặc không gắn trục)
+  axes().forEach(a => a.value = 0); applyValues(0, false);
+  if (S.ride !== false) {
+    const bx = boxes();
+    for (const R of parts()) {
+      if (R.hidden || R.noRide) continue;
+      if (R.rideOn) { if (byId(R.rideOn)?.type === 'part') ride(R, byId(R.rideOn), 0); continue; }   // người dùng chọn tay vật đỡ
+      if (byId(R.parent)?.kind === 'rotary') continue;      // khâu robot, bàn xoay: không phải vật để chở
+      const Sp = supportOf(R, bx, moved, Sp => (!R.parent || Sp.parent === R.parent) && byId(Sp.parent)?.kind !== 'rotary', new Set());
+      if (Sp) ride(R, Sp, 0);
+    }
+    // bỏ vòng lặp (A nằm trên B nằm trên A) nếu hộp bao chồng chéo
+    for (const R of parts()) { const seen = new Set([R.id]); for (let s = S.grips.get(R.id)?.[0]; s?.ride; s = S.grips.get(s.tool)?.[0]) { if (seen.has(s.tool)) { S.grips.delete(R.id); break; } seen.add(s.tool); } }
+  }
+  for (const e of ev) {                      // theo thứ tự thời gian: dựng lại tư thế lúc xảy ra mốc
+    const vals = valuesAt(e.t); axes().forEach(a => a.value = vals[a.id]);
+    applyValues(e.t - 1e-6);                // trạng thái ngay trước mốc
+    const p = byId(e.part), Wp = p.outer.matrixWorld.clone();
+    let segs = S.grips.get(p.id); if (!segs) S.grips.set(p.id, segs = []);
+    if (e.mode === 'grip') segs.push({ t: e.t, tool: e.tool, rel: byId(e.tool).moving.matrixWorld.clone().invert().multiply(Wp) });
+    else {
+      const seg = { t: e.t, W: Wp, touch: new Set() };
+      segs.push(seg);
+      applyValues(e.t);
+      // nhả xuống trên một vật khác thì nằm lên vật đó, đi theo nó từ đây
+      const Sp = S.ride !== false && !p.noRide && supportOf(p, boxes(), moved, () => true, new Set([p, ...above(p)]));
+      if (Sp) { segs.pop(); ride(p, Sp, e.t); segs[segs.length - 1].touch = seg.touch; }
+      for (const [A, B] of collisions(false)) if (A === p || B === p) seg.touch.add(pairKey(A, B));
+    }
+  }
+  axes().forEach((a, i) => a.value = keep[i]);
+  applyValues(keepT);
+}
+// Chuỗi vật đỡ: X, vật X đang nằm lên, vật bên dưới nữa...
+function rideChain(X, t) { const ch = [X]; for (let s = gripSeg(X.id, t); s?.ride && ch.length < 50; s = gripSeg(s.tool, t)) { const q = byId(s.tool); if (!q || ch.includes(q)) break; ch.push(q); } return ch; }
+// Cặp không tính va chạm vì vật đang nằm trong tool (vật gắp ↔ chi tiết gắn trên trục tool hoặc trục con của nó), vừa được đặt xuống,
+// hoặc nằm trên nhau (hàng ↔ tray, tray ↔ chồng tray, hai món hàng cùng một tray)
+function gripIgnore(A, B) {
+  if (!S.grips?.size) return false;
+  const t = S.gripT ?? S.t, cA = rideChain(A, t), cB = rideChain(B, t);
+  if (cA.length > 1 || cB.length > 1) { if (cA.some(x => cB.includes(x))) return true; }
+  for (const [ch, Y] of [[cA, B], [cB, A]]) {
+    const X = ch[ch.length - 1];                 // vật dưới cùng của chồng: xét như chính nó đang được gắp / nhả
+    const s = gripSeg(X.id, t); if (!s || s.ride) continue;
+    if (s.tool) { if (!byId(s.tool)) continue; const ax = Y.parent && byId(Y.parent); if (ax && (ax.id === s.tool || isDesc(ax, byId(s.tool)))) return true; }
+    else if (s.touch?.has(pairKey(X, Y)) || s.touch?.has(pairKey(A, B))) return true;
+  }
+  return false;
+}
+
+// ---------- Va chạm (BVH, tam giác với tam giác) ----------
+const pairKey = (a, b) => [a.id, b.id].sort().join('|');
+const _m = new THREE.Matrix4();
+function collisions(useIgnore = true) {
+  if (useIgnore && $('noHit').checked) return [];           // "Bỏ qua mọi va chạm" (gắp / nhả vẫn tính chạm bên trong, gọi với useIgnore = false)
+  const ps = parts().filter(p => !p.hidden);              // chi tiết đã ẩn không tính va chạm (chi tiết mờ vẫn tính)
+  const boxes = ps.map(p => p.mesh.geometry.boundingBox.clone().applyMatrix4(p.mesh.matrixWorld));
+  const out = [];
+  for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+    const A = ps[i], B = ps[j];
+    if ((A.parent || '') === (B.parent || '')) continue;                 // cùng một khối cứng, không chuyển động tương đối
+    if (useIgnore && $('ignHome').checked && S.homeContacts.has(pairKey(A, B))) continue;
+    if (useIgnore && gripIgnore(A, B)) continue;
+    if (!boxes[i].intersectsBox(boxes[j])) continue;
+    _m.copy(A.mesh.matrixWorld).invert().multiply(B.mesh.matrixWorld);
+    if (A.mesh.geometry.boundsTree.intersectsGeometry(B.mesh.geometry, _m)) out.push([A, B]);
+  }
+  return out;
+}
+function computeHomeContacts() {
+  const keep = axes().map(a => a.value);
+  axes().forEach(a => a.value = 0); applyValues(0, false);
+  S.homeContacts = new Set(collisions(false).map(([a, b]) => pairKey(a, b)));
+  axes().forEach((a, i) => a.value = keep[i]); applyValues();
+}
+function showHits() {
+  const hits = collisions();
+  const set = new Set(hits.flat());
+  for (const p of parts()) p.mat.emissive.setHex(set.has(p) ? 0xcc0000 : (S.sel === p || S.msel.has(p) ? 0x2b55d6 : 0));
+  const info = $('hitInfo');
+  info.textContent = hits.length ? '⚠ Va chạm: ' + hits.map(([a, b]) => a.name + ' ↔ ' + b.name).join(', ') : (!parts().length ? '' : $('noHit').checked ? '⊘ Đang bỏ qua mọi va chạm' : '✔ Không va chạm');
+  info.className = hits.length ? 'bad' : 'ok';
+  updCJog();
+}
+
+// ---------- Chu trình & tact time ----------
+// Profile hình thang: tăng tốc a, chạy đều v, giảm tốc a.
+function profTime(d, v, a) {
+  if (d <= 0) return 0;
+  return d >= v * v / a ? d / v + v / a : 2 * Math.sqrt(d / a);
+}
+function profPos(d, v, a, t) {
+  const T = profTime(d, v, a);
+  if (t <= 0) return 0; if (t >= T) return d;
+  let ta = v / a, vp = v;
+  if (d < v * v / a) { ta = Math.sqrt(d / a); vp = a * ta; }
+  if (t < ta) return 0.5 * a * t * t;
+  if (t < T - ta) return 0.5 * a * ta * ta + vp * (t - ta);
+  const r = T - t; return d - 0.5 * a * r * r;
+}
+// Luồng: mỗi cụm (conveyor, transfer, robot...) có danh sách bước riêng, mọi luồng cùng bắt đầu ở t = 0.
+// Bắt tay giữa các luồng: bước "Báo tín hiệu X" và "Chờ tín hiệu X". Mỗi lần báo được đúng một lần chờ dùng (theo thứ tự).
+const laneOf = s => s.lane || 'main';
+const laneName = id => S.lanes.find(l => l.id === id)?.name || '?';
+// Bước chạy ở vòng nào: '' mọi vòng · first chỉ vòng 1 · rest trừ vòng 1 · notLast trừ vòng cuối
+// · gFirst / gLast đầu / cuối mỗi nhóm G vòng (G = số vật trên một tray khi lặp gắp nhiều tray)
+const whenOf = st => st.when || (st.once ? 'first' : '');
+function runsAt(st, cyc, G, N) {
+  const w = whenOf(st);
+  return !w || (w === 'first' ? cyc === 0 : w === 'rest' ? cyc > 0 : w === 'notLast' ? cyc < N - 1
+    : w === 'gFirst' ? cyc % G === 0 : w === 'gLast' ? cyc % G === G - 1 : true);
+}
+const laneCycles = l =>Math.max(1, Math.round(+(l.cycles ?? S.cycles) || 1));   // mỗi luồng lặp riêng; chưa đặt thì theo số chung (bản cũ)
+// Lặp gắp nhiều sản phẩm: tâm hộp bao của chi tiết ở home; điểm robot dời theo độ lệch giữa vật thứ k và vật đầu, giải IK lại
+const homeCenter = p => p.mesh.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(p.home || p.mesh.matrixWorld);
+const _ikCache = new Map();
+function shiftedQ(st, p0, pk) {
+  const r = byId(st.robot), A = byId(p0), B = byId(pk);
+  if (!r || !A || !B || !st.pose) return st.q;
+  const key = [st.robot, pk, p0, ...st.pose.map(v => (+v).toFixed(2)), ...Object.values(st.q).map(v => (+v).toFixed(2))].join('|');
+  if (_ikCache.has(key)) return _ikCache.get(key);
+  const d = homeCenter(B).sub(homeCenter(A)), ch = chainOf(r), keep = ch.map(x => x.value);
+  ch.forEach(x => { if (st.q[x.id] != null) x.value = st.q[x.id]; });
+  const T = poseMat([st.pose[0] + d.x, st.pose[1] + d.y, st.pose[2] + d.z], st.pose.slice(3));
+  let res = solveIK(r, T);
+  if (!res.ok) {                                 // dời xa (tray dưới sâu): đi từng đoạn, mỗi đoạn bắt đầu từ nghiệm đoạn trước
+    ch.forEach(x => { if (st.q[x.id] != null) x.value = st.q[x.id]; });
+    for (let k = 1; k <= 8; k++) { const f = k / 8;
+      res = solveIK(r, poseMat([st.pose[0] + d.x * f, st.pose[1] + d.y * f, st.pose[2] + d.z * f], st.pose.slice(3)), 600); }
+  }
+  const q = Object.fromEntries(ch.map(x => [x.id, +x.value.toFixed(3)]));
+  if (!res.ok) q.__bad = `P${st.p} tới vật ${B.name}: còn lệch ${res.err.toFixed(1)} mm` + (res.lim.length ? ` (chạm giới hạn ${res.lim.join(', ')})` : ' (ngoài tầm với)');
+  ch.forEach((x, k) => { x.value = keep[k]; setAxisPose(x); });
+  ch[ch.length - 1].moving.updateWorldMatrix(true, false);
+  _ikCache.set(key, q);
+  return q;
+}
+// Các vật "cùng loại" với p nằm cùng một chỗ đỡ (vd 6 món hàng trên một tray): cùng kích thước ±1 mm; p đứng đầu, còn lại theo khoảng cách tới p
+// allTrays: lấy tiếp hàng ở các tray bên dưới (tray nằm dưới tray này), mỗi tray xếp theo đúng vị trí của tray đầu → { list, G: số vật mỗi tray }.
+// Không có vật cùng loại (vd tấm tray trên cùng): lấy chuỗi tray chồng bên dưới nó, cùng cỡ mặt ±25% → G = 1.
+function seqCandidates(p, allTrays = false) {
+  const sup = q => S.grips?.get(q.id)?.find(s => s.ride && s.t === 0)?.tool;
+  const on = sup(p);
+  const sz = q => q.mesh.geometry.boundingBox.getSize(new THREE.Vector3());
+  const s0 = sz(p), c0 = homeCenter(p);
+  const kin = (q, t) => q !== p && !q.hidden && (t ? sup(q) === t : q.parent === p.parent) && sz(q).sub(s0).length() < 1.5;
+  const slots = [p, ...parts().filter(q => kin(q, on)).sort((a, b) => homeCenter(a).distanceTo(c0) - homeCenter(b).distanceTo(c0))];
+  if (slots.length >= 2) {
+    const list = [...slots], seen = new Set([on]);
+    if (allTrays && on) for (let t = sup(byId(on)); t && !seen.has(t); t = sup(byId(t))) {
+      seen.add(t);
+      const left = parts().filter(q => kin(q, t));
+      if (left.length !== slots.length) break;
+      for (const s of slots) {                               // vật nằm đúng chỗ của s trên tray này (gần nhất theo XY)
+        const cs = homeCenter(s), xy = q => { const c = homeCenter(q); return Math.hypot(c.x - cs.x, c.y - cs.y); };
+        const k = left.reduce((b, q, i) => xy(q) < xy(left[b]) ? i : b, 0);
+        list.push(left.splice(k, 1)[0]);
+      }
+    }
+    return { list, G: slots.length };
+  }
+  const area = q => { const s = sz(q); return s.x * s.y; };
+  const list = [p];
+  for (let t = byId(on); t && !list.includes(t) && Math.abs(area(t) / area(p) - 1) < 0.25; t = byId(sup(t))) list.push(t);
+  return { list, G: 1 };
+}
+function compile() {
+  const vals = {}; axes().forEach(a => vals[a.id] = 0);   // chu trình bắt đầu từ home
+  const segs = [], rows = [], grips = [], warn = [], rowOf = new Map();
+  const sigs = new Map(), sg = n => { if (!sigs.has(n)) sigs.set(n, { times: [], used: 0 }); return sigs.get(n); };
+  const L = S.lanes.map(l => { const list = S.steps.filter(s => laneOf(s) === l.id);
+    const g = list.find(s => s.axis === GRIP && s.seq?.length > 1);
+    return { id: l.id, list, N: laneCycles(l), seq: g?.seq, G: g?.seqN || 1, k: 0, gStart: 0, gEnd: 0 }; });
+  const N = Math.max(1, ...L.map(ln => ln.N));
+  let gi = 0;
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const ln of L) for (; ln.k < ln.list.length * ln.N; ln.k++) {
+      const idx = ln.k % ln.list.length, cyc = Math.floor(ln.k / ln.list.length);
+      let st = ln.list[idx];
+      if (!runsAt(st, cyc, ln.G, ln.N)) { moved = true; continue; }  // bước chỉ chạy ở một số vòng (vòng 1, đầu / cuối mỗi tray...)
+      const orig = st;
+      if (st.inc && byId(st.axis)?.type === 'axis') st = { ...st, target: (+st.target || 0) + st.inc * cyc };   // cộng dồn mỗi vòng
+      if (ln.seq) {                                           // lặp gắp: vòng k gắp vật thứ k, điểm robot đánh dấu "dời" dời theo vật đó
+        const pk = ln.seq[cyc % ln.seq.length];   // dời theo đúng chỗ của vật (cả X Y và Z: tray dưới thấp hơn thì robot hạ thấp hơn)
+        if ((st.axis === GRIP || st.axis === REL) && st.part === ln.seq[0]) st = { ...st, part: pk };
+        else if (st.axis === ROBOT && st.shift && pk !== ln.seq[0]) { st = { ...st, q: shiftedQ(st, ln.seq[0], pk) };
+          if (st.q.__bad && !warn.includes('Robot không tới được: ' + st.q.__bad)) warn.push('Robot không tới được: ' + st.q.__bad); }
+      }
+      const par = st.withPrev && idx > 0;
+      const start = par ? ln.gStart : ln.gEnd;
+      let dur = 0;
+      if (st.axis === WSIG) {                 // chưa có ai báo thì tạm dừng luồng này, xử lý luồng khác trước
+        const s = sg(st.sig || ''); if (s.used >= s.times.length) break;
+        dur = Math.max(0, s.times[s.used++] - start);
+      }
+      if (st.axis === SIG) sg(st.sig || '').times.push(start);
+      if (!par) ln.gStart = start;
+      dur += stepDur(st, start, vals, segs, grips, gi++);
+      const kind = st.axis === WSIG ? 'wsig' : st.axis === SIG ? 'sig' : st.axis === WAIT ? 'wait' : (st.axis === GRIP || st.axis === REL) ? 'grip'
+        : st.axis === ROBOT ? 'rotary' : (byId(st.axis)?.kind || 'wait');
+      const row = { step: orig, lane: ln.id, cyc, kind, t0: start, t1: start + dur, part: st.part };
+      rows.push(row); if (!cyc) rowOf.set(orig, row);
+      ln.gEnd = Math.max(ln.gEnd, start + dur); moved = true;
+    }
+  }
+  for (const ln of L) if (ln.list.length && ln.k < ln.list.length * ln.N) {
+    const st = ln.list[ln.k % ln.list.length];
+    warn.push(`Luồng "${laneName(ln.id)}" kẹt ở bước ${ln.k % ln.list.length + 1}${ln.N > 1 ? ` (vòng ${Math.floor(ln.k / ln.list.length) + 1})` : ''}: chờ tín hiệu "${st.sig}" nhưng không còn lần báo nào.`);
+  }
+  // một trục chỉ nên do một luồng điều khiển
+  const own = new Map();
+  for (const s of S.steps) for (const id of s.axis === ROBOT ? Object.keys(s.q || {}).filter(byId) :byId(s.axis)?.type === 'axis' ? [s.axis] : []) {
+    if (!own.has(id)) own.set(id, new Set()); own.get(id).add(laneOf(s));
+  }
+  for (const [id, ls] of own) if (ls.size > 1) warn.push(`Trục ${byId(id)?.name} được điều khiển ở nhiều luồng (${[...ls].map(laneName).join(', ')}): vị trí có thể nhảy.`);
+  segs.sort((x, y) => x.t0 - y.t0);
+  grips.sort((x, y) => x.t - y.t || x.i - y.i);
+  const laneEnd = Object.fromEntries(L.map(ln => [ln.id, ln.gEnd]));
+  return { segs, rows, grips, warn, rowOf, laneEnd, cycles: N, total: Math.max(0, ...L.map(ln => ln.gEnd)), end: vals };
+}
+// Thời gian của một bước (không tính phần chờ tín hiệu); ghi đoạn chuyển động vào segs, sự kiện gắp/nhả vào grips
+function stepDur(st, start, vals, segs, grips, i) {
+    let dur = 0;
+    const a = byId(st.axis);
+    if (st.axis === WAIT) dur = Math.max(0, +st.time || 0);
+    else if (st.axis === GRIP || st.axis === REL) {
+      dur = Math.max(0, +st.time || 0);
+      grips.push({ t: start + dur, part: st.part, tool: st.tool, mode: st.axis === GRIP ? 'grip' : 'release', i });
+    }
+    else if (st.axis === ROBOT) {               // các khớp cùng xuất phát, cùng tới đích; thời gian theo khớp chậm nhất
+      const js = Object.keys(st.q || {}).map(byId).filter(Boolean).map(x => {
+        const from = vals[x.id], to = Math.min(x.max, Math.max(x.min, +st.q[x.id] || 0));
+        return { x, from, to, T: profTime(Math.abs(to - from), x.speed, x.accel) };
+      });
+      const lead = js.reduce((m, j) => j.T > (m?.T ?? -1) ? j : m, null);
+      dur = lead ? lead.T : 0;
+      for (const j of js) {
+        if (j.to !== j.from) segs.push({ axis: j.x.id, t0: start, t1: start + dur, from: j.from, to: j.to,
+          lead: { d: Math.abs(lead.to - lead.from), v: lead.x.speed, a: lead.x.accel } });
+        vals[j.x.id] = j.to;
+      }
+    }
+    else if (a) {
+      const from = vals[a.id], to = Math.min(a.max, Math.max(a.min, +st.target || 0));
+      dur = profTime(Math.abs(to - from), a.speed, a.accel);
+      segs.push({ axis: a.id, t0: start, t1: start + dur, from, to, v: a.speed, acc: a.accel });
+      vals[a.id] = to;
+    }
+    return dur;
+}
+function valuesAt(t) {
+  const vals = {}; axes().forEach(a => vals[a.id] = 0);
+  for (const s of S.plan.segs) {
+    if (t < s.t0) continue;
+    vals[s.axis] = t >= s.t1 ? s.to
+      : s.lead ? s.from + (s.to - s.from) * (s.lead.d > 0 ? profPos(s.lead.d, s.lead.v, s.lead.a, t - s.t0) / s.lead.d : 1)
+      : s.from + Math.sign(s.to - s.from) * profPos(Math.abs(s.to - s.from), s.v, s.acc, t - s.t0);
+  }
+  return vals;
+}
+const stepName = st => st.name || (st.axis === WAIT ? `Chờ ${st.time} s`
+  : st.axis === GRIP ? `Gắp ${byId(st.part)?.name || '?'} → ${byId(st.tool)?.name || '?'}`
+  : st.axis === REL ? `Nhả ${byId(st.part)?.name || '?'}`
+  : st.axis === SIG ? `📤 Báo "${st.sig || '?'}"`
+  : st.axis === WSIG ? `📥 Chờ "${st.sig || '?'}"`
+  : st.axis === ROBOT ? `Robot${robots().length > 1 ? ' ' + (byId(st.robot)?.name || '?') : ''} → P${st.p}`
+  : `${byId(st.axis)?.name || '?'} → ${st.target}`);
+const nextP = () => 1 + Math.max(0, ...S.steps.filter(s => s.axis === ROBOT).map(s => +s.p || 0));
+// Toạ độ tool khi các khớp ở giá trị q (tính rồi trả các khớp về như cũ)
+function poseAtQ(r, q) {
+  const ch = chainOf(r), keep = ch.map(x => x.value);
+  ch.forEach(x => { if (q[x.id] != null) x.value = q[x.id]; setAxisPose(x); });
+  ch[ch.length - 1].moving.updateWorldMatrix(true, false);
+  const p = poseOf(tcpWorld(r));
+  ch.forEach((x, k) => { x.value = keep[k]; setAxisPose(x); });
+  ch[ch.length - 1].moving.updateWorldMatrix(true, false);
+  return p.map(v => +v.toFixed(3));
+}
+// Gộp các nhóm bước khớp robot liền nhau (bước đầu + các bước ∥ theo sau, toàn khớp của cùng một robot) thành một điểm
+function mergeRobotSteps() {
+  const out = [], vals = {}; axes().forEach(a => vals[a.id] = 0);
+  let n = 0;
+  const src = S.steps.filter(s => laneOf(s) === S.lane);
+  for (let i = 0; i < src.length;) {
+    const st = src[i], r = robots().find(r => chainOf(r).some(x => x.id === st.axis));
+    let j = i + 1;
+    if (r) { const ids = new Set(chainOf(r).map(x => x.id)); while (j < src.length && src[j].withPrev && ids.has(src[j].axis)) j++; }
+    if (!r) { if (byId(st.axis)?.type === 'axis') vals[st.axis] = +st.target || 0;
+      if (st.axis === ROBOT) Object.assign(vals, st.q); out.push(st); i++; continue; }
+    for (let k = i; k < j; k++) vals[src[k].axis] = +src[k].target || 0;
+    const q = Object.fromEntries(chainOf(r).map(x => [x.id, vals[x.id]]));
+    out.push({ axis: ROBOT, robot: r.id, q, pose: poseAtQ(r, q), p: 0, withPrev: !!st.withPrev, name: st.name || '' });
+    n++; i = j;
+  }
+  if (!n) { alert('Không có nhóm bước khớp robot nào để gộp.'); return; }
+  if (!confirm(`Gộp thành ${n} điểm robot? Bảng còn ${out.length} bước (đang ${src.length}).\n\nCác khớp sẽ chạy đồng bộ (cùng tới đích), nên tact có thể thay đổi một chút.`)) return;
+  let p = nextP() - 1; for (const s of out) if (s.axis === ROBOT && !s.p) s.p = ++p;
+  S.steps = [...S.steps.filter(s => laneOf(s) !== S.lane), ...out.map(s => ({ ...s, lane: S.lane }))]; replan();
+}
+function stepAt(t) {
+  const act = S.plan.rows.filter(r => r.t0 <= t && t <= r.t1 && r.t1 > r.t0);
+  return act.map(r => stepName(r.step)).join(' + ') || '—';
+}
+function replan() {
+  if (!S.lanes.some(l => l.id === S.lane)) S.lane = S.lanes[0].id;
+  S.steps.forEach(s => { if (!s.lane || !S.lanes.some(l => l.id === s.lane)) s.lane = S.lane; });   // bước mới thuộc luồng đang xem
+  for (const l of S.lanes) { const f = S.steps.find(s => s.lane === l.id); if (f) f.withPrev = false; }
+  S.plan = compile(); S.sweep = null;
+  precomputeGrips();
+  $('tsl').max = S.plan.total || 1;
+  renderSteps(); renderGantt(); renderReport(); updTime();
+}
+function setTime(t) {
+  if (!S.plan) return;
+  S.t = Math.max(0, Math.min(S.plan.total, t));
+  const vals = valuesAt(S.t);
+  axes().forEach(a => { a.value = vals[a.id]; a.jogSet?.(a.value); });
+  applyValues(); showHits(); updTime();
+}
+function updTime() {
+  const T = S.plan?.total || 0;
+  $('tsl').value = S.t;
+  $('tlab').textContent = `${S.t.toFixed(3)} / ${T.toFixed(3)} s`;
+  const c = $('gcur'); if (c && T) c.style.left = (S.t / T * 100) + '%';
+}
+async function sweep() {
+  if (!S.plan || !S.plan.total) return;
+  S.playing = false; updPlay();
+  const dt = Math.max(0.001, (+$('dt').value || 10) / 1000);
+  const open = new Map(), res = [];
+  for (let t = 0, i = 0; t <= S.plan.total + dt / 2; t += dt, i++) {
+    const tt = Math.min(t, S.plan.total);
+    const vals = valuesAt(tt); axes().forEach(a => a.value = vals[a.id]); applyValues(tt);
+    const now = new Set();
+    for (const [A, B] of collisions()) {
+      const k = pairKey(A, B); now.add(k);
+      if (!open.has(k)) open.set(k, { a: A.name, b: B.name, t0: tt, t1: tt, step: stepAt(tt) });
+      else open.get(k).t1 = tt;
+    }
+    for (const [k, v] of open) if (!now.has(k)) { res.push(v); open.delete(k); }
+    if (i % 40 === 0) { $('report').textContent = `Đang quét… ${(100 * tt / S.plan.total).toFixed(0)}%`; await new Promise(r => setTimeout(r)); }
+  }
+  res.push(...open.values());
+  res.sort((x, y) => x.t0 - y.t0);
+  S.sweep = res;
+  setTime(S.t); renderGantt(); renderReport();
+}
+function teach() {
+  const end = S.plan ? S.plan.end : {};
+  let first = true;
+  const inRobot = new Set();
+  for (const r of robots()) {                 // robot: một dòng cho cả điểm, giữ góc mọi khớp và toạ độ tool
+    const ch = chainOf(r); ch.forEach(x => inRobot.add(x.id));
+    if (!ch.some(x => Math.abs(x.value - (end[x.id] ?? 0)) > 1e-6)) continue;
+    const q = Object.fromEntries(ch.map(x => [x.id, +x.value.toFixed(3)]));
+    S.steps.push({ axis: ROBOT, robot: r.id, q, pose: poseAtQ(r, q), p: nextP(), withPrev: !first, name: '' });
+    first = false;
+  }
+  for (const a of axes()) {
+    if (inRobot.has(a.id)) continue;
+    if (Math.abs(a.value - (end[a.id] ?? 0)) > 1e-6) {
+      S.steps.push({ axis: a.id, target: +a.value.toFixed(3), withPrev: !first, name: '' });
+      first = false;
+    }
+  }
+  if (first) { alert('Vị trí đang jog trùng vị trí cuối chu trình. Hãy jog trục trước khi teach.'); return; }
+  replan(); S.t = S.plan.total; updTime();
+}
+
+// ---------- Robot: TCP và động học ngược (IK) ----------
+// TCP (điểm làm việc của tool) gắn vào trục cuối của robot, vd J6: a.tcp = { pos, rot } theo hệ toạ độ máy ở home.
+// Góc RX RY RZ: quay quanh trục X, rồi Y, rồi Z của hệ máy (R = Rz·Ry·Rx), như phần lớn tay teach robot.
+const robots = () => axes().filter(a => a.tcp);
+const chainOf = a => { const c = []; for (let x = a; x; x = x.parent ? byId(x.parent) : null) c.unshift(x); return c; };
+const _eul = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1);
+function poseMat(pos, rot) {
+  return new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(_eul.set(rot[0] * DEG, rot[1] * DEG, rot[2] * DEG, 'ZYX')), ONE);
+}
+function poseOf(M) {
+  const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); M.decompose(p, q, s);
+  _eul.setFromQuaternion(q, 'ZYX');
+  return [p.x, p.y, p.z, _eul.x / DEG, _eul.y / DEG, _eul.z / DEG];
+}
+const tcpLocal = a => new THREE.Matrix4().makeTranslation(-a.pivot[0], -a.pivot[1], -a.pivot[2]).multiply(poseMat(a.tcp.pos, a.tcp.rot));   // ở home trục nằm tại tâm, không xoay
+const tcpWorld = a => a.moving.matrixWorld.clone().multiply(tcpLocal(a));
+// Bình phương tối thiểu có giảm chấn (damped least squares), đi từ tư thế hiện tại nên ra nghiệm gần nhất, không nhảy tư thế.
+// Mỗi vòng kẹp khớp trong [min, max]. Trả về sai lệch còn lại và các khớp chạm giới hạn.
+function solveIK(a, target, maxIt = 300) {
+  const ch = chainOf(a), n = ch.length, Lw = 300;          // Lw: quy 1 rad sai lệch góc thành 300 mm khi cân bằng
+  const tp = new THREE.Vector3().setFromMatrixPosition(target), tq = new THREE.Quaternion().setFromRotationMatrix(target);
+  const P = new THREE.Vector3(), Q = new THREE.Quaternion(), w = new THREE.Vector3(), o = new THREE.Vector3(), r = new THREE.Vector3();
+  const start = ch.map(x => x.value);
+  let best = { cost: Infinity };
+  const fk = () => { ch.forEach(setAxisPose); ch[n - 1].moving.updateWorldMatrix(true, false); const M = tcpWorld(a); P.setFromMatrixPosition(M); Q.setFromRotationMatrix(M); };
+  for (let it = 0; it <= maxIt; it++) {
+    fk();
+    const ep = tp.clone().sub(P), dq = tq.clone().multiply(Q.clone().invert());
+    if (dq.w < 0) { dq.x = -dq.x; dq.y = -dq.y; dq.z = -dq.z; dq.w = -dq.w; }
+    const s = Math.sqrt(dq.x * dq.x + dq.y * dq.y + dq.z * dq.z), ang = 2 * Math.atan2(s, dq.w);
+    const eo = s > 1e-12 ? new THREE.Vector3(dq.x, dq.y, dq.z).multiplyScalar(ang / s) : new THREE.Vector3();
+    const err = ep.length(), cost = err + Lw * ang;
+    if (cost < best.cost) best = { cost, err, ang: ang / DEG, vals: ch.map(x => x.value) };
+    if (err < 0.002 && ang < 1e-5 || it === maxIt) break;
+    // Jacobian 6 x n (hàng 3..5 nhân Lw)
+    const J = ch.map(x => {
+      x.outer.updateWorldMatrix(false, false);
+      w.copy(dirVec(x)).transformDirection(x.outer.matrixWorld); o.setFromMatrixPosition(x.outer.matrixWorld);
+      if (x.kind === 'linear') return [w.x, w.y, w.z, 0, 0, 0];
+      r.copy(P).sub(o).cross(w).negate();                   // w × (P − o)
+      return [r.x, r.y, r.z, w.x * Lw, w.y * Lw, w.z * Lw];
+    });
+    const e = [ep.x, ep.y, ep.z, eo.x * Lw, eo.y * Lw, eo.z * Lw], lam2 = 25;
+    const A = [0, 1, 2, 3, 4, 5].map(i => [0, 1, 2, 3, 4, 5].map(j => J.reduce((s, c) => s + c[i] * c[j], 0) + (i === j ? lam2 : 0)));
+    const y = solveLin(A, e); if (!y) break;
+    ch.forEach((x, k) => {
+      let d = J[k].reduce((s, c, i) => s + c * y[i], 0);
+      if (x.kind === 'rotary') d = Math.max(-10, Math.min(10, d / DEG)); else d = Math.max(-50, Math.min(50, d));
+      x.value = Math.min(x.max, Math.max(x.min, x.value + d));
+    });
+  }
+  ch.forEach((x, k) => x.value = best.vals[k]);
+  const lim = ch.filter(x => x.value <= x.min + 1e-6 || x.value >= x.max - 1e-6).map(x => x.name);
+  return { ok: best.err < 0.01 && best.ang < 0.01, err: best.err, ang: best.ang, lim, moved: ch.some((x, k) => Math.abs(x.value - start[k]) > 1e-9) };
+}
+function solveLin(A, b) {                    // khử Gauss có chọn trụ
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let i = c + 1; i < n; i++) if (Math.abs(M[i][c]) > Math.abs(M[p][c])) p = i;
+    if (Math.abs(M[p][c]) < 1e-12) return null;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let i = 0; i < n; i++) if (i !== c) { const f = M[i][c] / M[c][c]; for (let j = c; j <= n; j++) M[i][j] -= f * M[c][j]; }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+// Đưa TCP tới tư thế đích; báo nếu không tới được (ngoài tầm với hoặc vướng giới hạn khớp)
+function moveTcp(a, target) {
+  const r = solveIK(a, target);
+  S.playing = false; updPlay();
+  applyValues(); axes().forEach(x => x.jogSet?.(x.value));
+  S.ikMsg = r.ok ? '' : `⚠ Không tới được: còn lệch ${r.err.toFixed(2)} mm, ${r.ang.toFixed(2)}°` + (r.lim.length ? ` · chạm giới hạn ${r.lim.join(', ')}` : ' · ngoài tầm với');
+  showHits();
+  return r;
+}
+
+// Bảng jog tool + kéo tool bằng chuột (gizmo)
+const tcx = new TransformControls(camera, renderer.domElement);
+tcx.setSize(0.8); scene.add(tcx.getHelper());
+const tcpProxy = new THREE.Object3D(); scene.add(tcpProxy);
+const cj = { step: 10, stepR: 5, frame: 'world', drag: false };
+const curRobot = () => { const rs = robots(); if (!rs.some(r => r.id === S.robot)) S.robot = rs[0]?.id; return byId(S.robot); };
+function syncProxy() {
+  const r = curRobot();
+  if (!r || !cj.drag) { tcx.detach(); return; }
+  r.moving.updateWorldMatrix(true, false);
+  tcpWorld(r).decompose(tcpProxy.position, tcpProxy.quaternion, tcpProxy.scale);
+  tcpProxy.updateMatrixWorld(true);
+  if (tcx.object !== tcpProxy) tcx.attach(tcpProxy);
+}
+tcx.addEventListener('dragging-changed', e => { controls.enabled = !e.value; if (!e.value) syncProxy(); });
+tcx.addEventListener('objectChange', () => { const r = curRobot(); if (r && tcx.dragging) { tcpProxy.updateMatrixWorld(true); moveTcp(r, tcpProxy.matrixWorld.clone()); } });
+function renderCJog() {
+  const box = $('cjog'); box.innerHTML = '';
+  const rs = robots(), r = curRobot();
+  if (!r) { box.append(el('div', { className: 'muted', textContent: 'Chưa có robot. Chọn trục cuối của robot (vd J6) → Thuộc tính → "Đặt TCP". Sau đó jog được theo X Y Z RX RY RZ và kéo tool bằng chuột.' })); syncProxy(); return; }
+  if (rs.length > 1) box.append(el('div', { className: 'prow' }, el('label', { textContent: 'Robot' }),
+    el('select', { onchange: e => { S.robot = e.target.value; renderCJog(); } }, rs.map(x => el('option', { value: x.id, textContent: x.name, selected: x === r })))));
+  const lab = ['X', 'Y', 'Z', 'RX', 'RY', 'RZ'];
+  cj.ins = lab.map((l, i) => {
+    const inp = el('input', { type: 'number', step: 'any', onchange: e => setPose(i, +e.target.value) });
+    const bump = sg => {
+      const step = (i < 3 ? cj.step : cj.stepR) * sg;
+      if (cj.frame === 'world') { const p = poseOf(tcpWorld(r)); p[i] += step; moveTcp(r, poseMat(p.slice(0, 3), p.slice(3))); }
+      else {                                // theo hệ tool: dời / xoay quanh trục của chính TCP
+        const d = new THREE.Matrix4();
+        if (i < 3) d.makeTranslation(...[0, 1, 2].map(k => k === i ? step : 0)); else d.makeRotationAxis(new THREE.Vector3(...[3, 4, 5].map(k => k === i ? 1 : 0)), step * DEG);
+        moveTcp(r, tcpWorld(r).multiply(d));
+      }
+    };
+    box.append(el('div', { className: 'cjr' }, el('span', { textContent: l }),
+      el('button', { className: 'sm', textContent: '−', title: 'Lùi một bước', onclick: () => bump(-1) }), inp,
+      el('button', { className: 'sm', textContent: '+', title: 'Tiến một bước', onclick: () => bump(1) }),
+      el('span', { className: 'muted', textContent: i < 3 ? 'mm' : '°' })));
+    return inp;
+  });
+  const setPose = (i, v) => { const p = poseOf(tcpWorld(r)); p[i] = v; moveTcp(r, poseMat(p.slice(0, 3), p.slice(3))); };
+  box.append(el('div', { className: 'prow' },
+    el('label', { textContent: 'Bước' }),
+    num(cj.step, v => cj.step = Math.abs(v) || 1, { style: 'width:52px', title: 'mm mỗi lần bấm + / −' }), el('span', { className: 'muted', textContent: 'mm' }),
+    num(cj.stepR, v => cj.stepR = Math.abs(v) || 1, { style: 'width:44px', title: 'độ mỗi lần bấm + / −' }), el('span', { className: 'muted', textContent: '°' }),
+    el('select', { title: '+ / − theo hệ máy hay theo hệ của tool', onchange: e => { cj.frame = e.target.value; tcx.setSpace(cj.frame === 'world' ? 'world' : 'local'); } },
+      el('option', { value: 'world', textContent: 'hệ máy', selected: cj.frame === 'world' }), el('option', { value: 'tool', textContent: 'hệ tool', selected: cj.frame === 'tool' }))));
+  box.append(el('div', { className: 'prow' },
+    el('button', { className: cj.drag ? 'pri' : '', textContent: '🖐 Kéo tool bằng chuột', title: 'Hiện tay nắm ở TCP: kéo mũi tên để dời, đổi sang Xoay để xoay. Robot tự xoay các khớp theo (không vượt giới hạn).',
+      onclick: () => { cj.drag = !cj.drag; if (cj.drag) tcx.setMode('translate'); renderCJog(); } }),
+    cj.drag ? el('button', { textContent: tcx.mode === 'rotate' ? 'Đang: Xoay (W: dời)' : 'Đang: Dời (E: xoay)', onclick: () => { tcx.setMode(tcx.mode === 'rotate' ? 'translate' : 'rotate'); renderCJog(); } }) : null));
+  box.append(el('div', { id: 'cjMsg', className: 'bad' }));
+  syncProxy(); updCJog();
+}
+function updCJog() {                         // cập nhật số X..RZ theo tư thế hiện tại (không đè ô đang gõ)
+  const r = curRobot(); if (!r || !cj.ins || !cj.ins[0].isConnected) return;
+  r.moving.updateWorldMatrix(true, false);
+  const p = poseOf(tcpWorld(r));
+  cj.ins.forEach((inp, i) => { if (document.activeElement !== inp) inp.value = +p[i].toFixed(i < 3 ? 2 : 3); });
+  const m = $('cjMsg'); if (m) m.textContent = S.ikMsg || '';
+  if (!tcx.dragging) syncProxy();
+}
+
+// ---------- Gom khối ----------
+const OVMAT = new THREE.MeshBasicMaterial({ color: 0xff7a00, transparent: true, opacity: 0.8,
+  polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+const selCount = () => [...S.bsel.values()].reduce((s, x) => s + x.size, 0);
+function updOverlay() {                     // tô cam các khối đang chọn
+  for (const p of parts()) {
+    if (p.ov) { p.mesh.remove(p.ov); p.ov.geometry.dispose(); p.ov = null; }
+    const s = S.bsel.get(p.id); if (!s || !s.size) continue;
+    const src = p.mesh.geometry.attributes.position.array, tb = p.triBody;
+    let c = 0; for (let t = 0; t < tb.length; t++) if (s.has(tb[t])) c++;
+    const a = new Float32Array(c * 9);
+    for (let t = 0, k = 0; t < tb.length; t++) if (s.has(tb[t])) a.set(src.subarray(t * 9, t * 9 + 9), 9 * k++);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+    p.ov = new THREE.Mesh(g, OVMAT); p.ov.raycast = () => {};
+    p.mesh.add(p.ov);
+  }
+  renderGroup();
+}
+function bodyOfHit(hit) {
+  const g = hit.object.geometry;
+  const t = g.index ? Math.floor(g.index.array[hit.faceIndex * 3] / 3) : hit.faceIndex;   // BVH sắp lại index, không đổi đỉnh
+  return hit.object.userData.node.triBody[t];
+}
+function toggleBody(p, b, add) {
+  if (!add) S.bsel.clear();
+  let s = S.bsel.get(p.id); if (!s) S.bsel.set(p.id, s = new Set());
+  if (add && s.has(b)) s.delete(b); else s.add(b);
+  updOverlay();
+}
+function centers(p) {                       // tâm hộp bao của từng khối, toạ độ cục bộ
+  if (p.cent) return p.cent;
+  const pos = p.mesh.geometry.attributes.position.array, tb = p.triBody, m = new Map();
+  for (let t = 0; t < tb.length; t++) {
+    let e = m.get(tb[t]); if (!e) m.set(tb[t], e = [1e30, 1e30, 1e30, -1e30, -1e30, -1e30]);
+    for (let i = t * 9; i < t * 9 + 9; i += 3) for (let j = 0; j < 3; j++) {
+      const v = pos[i + j]; if (v < e[j]) e[j] = v; if (v > e[j + 3]) e[j + 3] = v;
+    }
+  }
+  const ids = [...m.keys()], c = new Float32Array(ids.length * 3);
+  ids.forEach((b, i) => { const e = m.get(b); for (let j = 0; j < 3; j++) c[i * 3 + j] = (e[j] + e[j + 3]) / 2; });
+  return p.cent = { ids, c };
+}
+function selectInRect(x0, y0, x1, y1) {
+  const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
+  const [ax, bx, ay, by] = [Math.min(x0, x1), Math.max(x0, x1), Math.min(y0, y1), Math.max(y0, y1)];
+  for (const p of parts().filter(p => !p.hidden && !p.faded)) {
+    const { ids, c } = centers(p);
+    let s = S.bsel.get(p.id); if (!s) S.bsel.set(p.id, s = new Set());
+    ids.forEach((b, i) => {
+      v.fromArray(c, i * 3).applyMatrix4(p.mesh.matrixWorld).project(camera);
+      if (v.z < -1 || v.z > 1) return;
+      const sx = (v.x + 1) / 2 * r.width + r.left, sy = (1 - v.y) / 2 * r.height + r.top;
+      if (sx >= ax && sx <= bx && sy >= ay && sy <= by) s.add(b);
+    });
+  }
+  updOverlay();
+}
+// Tách các khối đang chọn khỏi chi tiết nguồn và gom thành một chi tiết mới (giữ nguyên vị trí ở home).
+function groupSelected(name, quiet = false) {
+  const srcs = parts().filter(p => S.bsel.get(p.id)?.size);
+  if (!srcs.length) return;
+  const cnt = srcs.map(p => { const s = S.bsel.get(p.id); let c = 0; for (const b of p.triBody) if (s.has(b)) c++; return c; });
+  const np = new Float32Array(cnt.reduce((a, b) => a + b, 0) * 9), nb = new Int32Array(np.length / 9);
+  const nc = srcs.some(p => p.triCol) ? new Uint8Array(nb.length * 3) : null;      // giữ màu CAD của các khối được gom
+  const m = new THREE.Matrix4(), v = new THREE.Vector3();
+  const parents = new Set(srcs.map(p => p.parent || null));
+  let k = 0;
+  srcs.forEach((p, i) => {
+    const s = S.bsel.get(p.id), src = p.mesh.geometry.attributes.position.array, tb = p.triBody;
+    m.compose(new THREE.Vector3().fromArray(p.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rot[0] * DEG, p.rot[1] * DEG, p.rot[2] * DEG)), new THREE.Vector3(1, 1, 1));
+    const kp = new Float32Array((tb.length - cnt[i]) * 9), kb = new Int32Array(tb.length - cnt[i]), tc = p.triCol;
+    const kc = tc ? new Uint8Array(kb.length * 3) : null, own = new THREE.Color(p.color);
+    const ownRgb = [own.r, own.g, own.b].map(x => Math.round(x * 255));
+    let q = 0;
+    for (let t = 0; t < tb.length; t++) {
+      if (s.has(tb[t])) {
+        for (let j = 0; j < 3; j++) v.fromArray(src, t * 9 + j * 3).applyMatrix4(m).toArray(np, k * 9 + j * 3);
+        if (nc) nc.set(tc ? tc.subarray(t * 3, t * 3 + 3) : ownRgb, k * 3);
+        nb[k++] = tb[t];
+      } else { kp.set(src.subarray(t * 9, t * 9 + 9), q * 9); if (kc) kc.set(tc.subarray(t * 3, t * 3 + 3), q * 3); kb[q++] = tb[t]; }
+    }
+    if (q === 0) removePart(p); else replaceGeom(p, kp, kb, kc);
+  });
+  S.bsel.clear();
+  for (const p of parts()) if (p.ov) { p.mesh.remove(p.ov); p.ov.geometry.dispose(); p.ov = null; }
+  const n = addPart(name || 'Cụm ' + (parts().length + 1), makeGeom(np, nc), { bodies: nb, cols: nc, parent: parents.size === 1 ? [...parents][0] : null });
+  if (quiet) return n;
+  S.sel = n;
+  rebuild();
+}
+// Tách một chi tiết theo cây STEP: mỗi cụm con (xuống tối đa depth cấp) thành một chi tiết riêng, vd chồng tray → từng tray + từng món hàng.
+// Cụm nằm thấp nhất giữ id và tên chi tiết cũ, để các bước gắp / nhả đã khai báo vẫn dùng được; các cụm khác tự nằm lên nó (gắp kèm).
+function splitPart(p, depth) {
+  const live = new Set(p.triBody);
+  const memo = new Map(), nb = nd => { let s = memo.get(nd); if (!s) memo.set(nd, s = nodeBodies(nd)); return s; };
+  const cover = nd => { let k = 0; for (const b of live) if (nb(nd).has(b)) k++; return k; };
+  let root = null;                                     // cụm nhỏ nhất chứa cả chi tiết
+  for (const r of S.stepTrees) if (cover(r) === live.size) { root = r; break; }
+  if (!root) { alert('Chi tiết này không gom từ một cụm của cây STEP, không tách tự động được.'); return; }
+  for (let go = true; go;) { go = false; for (const c of root.c) if (cover(c) === live.size) { root = c; go = true; break; } }
+  const groups = [];
+  const expand = (nd, d, label) => {
+    const kids = nd.c.filter(c => cover(c));
+    if (!d || !kids.length) { groups.push({ name: label, b: new Set([...nb(nd)].filter(b => live.has(b))) }); return; }
+    const own = nd.b.filter(b => live.has(b)); if (own.length) groups.push({ name: label, b: new Set(own) });
+    const seen = {}; kids.forEach(c => seen[c.n] = (seen[c.n] || 0) + 1);
+    const idx = {};
+    kids.forEach(c => { idx[c.n] = (idx[c.n] || 0) + 1;
+      const nm = c.n + (seen[c.n] > 1 ? ' ' + idx[c.n] : '');
+      expand(c, d - 1, nd === root ? nm : label + ' / ' + nm); });
+  };
+  expand(root, depth, p.name);
+  if (groups.length < 2) { alert('Cụm "' + root.n + '" không có cụm con để tách.'); return; }
+  if (!confirm(`Tách "${p.name}" thành ${groups.length} chi tiết (theo cây STEP, ${depth} cấp)?\nCụm nằm thấp nhất giữ tên "${p.name}" và các bước gắp / nhả đang dùng nó.\nCác cụm khác tự nằm lên nhau và đi theo khi gắp cụm bên dưới.`)) return;
+  // cụm nằm thấp nhất (đáy hộp bao ở home) ở lại chi tiết gốc
+  const pos = p.mesh.geometry.attributes.position.array, low = new Map();
+  p.triBody.forEach((b, t) => { const z = Math.min(pos[t * 9 + 2], pos[t * 9 + 5], pos[t * 9 + 8]); if (!(low.get(b) <= z)) low.set(b, z); });
+  const zMin = g => Math.min(...[...g.b].map(b => low.get(b)));
+  const keep = groups.reduce((a, g) => zMin(g) < zMin(a) ? g : a);
+  for (const g of groups) if (g !== keep) { S.bsel.clear(); S.bsel.set(p.id, g.b); groupSelected(g.name, true); }
+  S.bsel.clear();
+  S.sel = p; rebuild(); replan();
+}
+function setBodyMode(on) {
+  S.bodyMode = on;
+  $('btnBody').classList.toggle('pri', on);
+  renderGroup();
+}
+function renderGroup() {
+  const g = $('grp'); g.innerHTML = '';
+  const c = selCount();
+  if (!S.bodyMode && !c) {
+    g.append(el('div', { className: 'muted', textContent: 'Bật "Chọn khối (B)" để chọn các solid trong file STL và gom thành chi tiết chuyển động.' }));
+    return;
+  }
+  const nm = el('input', { placeholder: 'Tên chi tiết mới, vd: Robot J1', style: 'flex:1;min-width:0', value: S.grpName, oninput: e => S.grpName = e.target.value });
+  g.append(
+    el('div', { className: 'muted', textContent: 'Click: chọn 1 khối · Ctrl+click: thêm/bớt · Shift+kéo: chọn vùng (thêm). Chi tiết đang "Mờ" thì không chọn được, dùng để nhìn xuyên vỏ.' }),
+    el('div', { style: 'margin:4px 0' }, 'Đã chọn ', el('b', { textContent: c }), ' khối'),
+    el('div', { className: 'prow' }, nm),
+    el('div', { className: 'prow' },
+      el('button', { className: 'pri', textContent: 'Gom thành chi tiết', disabled: !c, onclick: () => { groupSelected(nm.value.trim()); S.grpName = ''; renderGroup(); } }),
+      el('button', { textContent: 'Bỏ chọn', disabled: !c, onclick: () => { S.bsel.clear(); updOverlay(); } })));
+}
+
+// Cây lắp ráp STEP: bấm tên một cụm để chọn mọi khối của cụm đó (Ctrl: thêm/bớt), rồi "Gom thành chi tiết".
+const openNodes = new WeakSet();
+function nodeBodies(nd, out = new Set()) { for (const b of nd.b) out.add(b); for (const c of nd.c) nodeBodies(c, out); return out; }
+function selectNode(nd, add) {
+  const want = nodeBodies(nd);
+  if (!add) S.bsel.clear();
+  for (const p of parts()) {
+    let s = S.bsel.get(p.id);
+    for (const b of new Set(p.triBody)) if (want.has(b)) { if (!s) S.bsel.set(p.id, s = new Set()); s.add(b); }
+  }
+  S.grpName = nd.n;
+  updOverlay();
+}
+function renderStepTree() {
+  const t = $('stree'); t.innerHTML = '';
+  if (!S.stepTrees.length) { t.append(el('div', { className: 'muted', textContent: 'Nạp file STEP để thấy cây lắp ráp. Bấm tên cụm để chọn cả cụm, rồi Gom thành chi tiết.' })); return; }
+  const live = liveBodies();                // chi tiết đã xoá vẫn nằm trong cây (để xuất STEP rút gọn) nhưng không hiện
+  const walk = (nd, d) => {
+    const nb = [...nodeBodies(nd)].filter(b => live.has(b)).length;
+    if (!nb && nodeBodies(nd).size) return;
+    const open = openNodes.has(nd), kids = nd.c.length;
+    t.append(el('div', { className: 'tn', style: `padding-left:${4 + d * 12}px`, title: nd.n },
+      el('span', { className: 'tg', textContent: kids ? (open ? '▾' : '▸') : '', onclick: e => { e.stopPropagation(); open ? openNodes.delete(nd) : openNodes.add(nd); renderStepTree(); } }),
+      el('span', { textContent: nd.n, onclick: e => selectNode(nd, e.ctrlKey) }),
+      el('span', { className: 'muted', textContent: ` (${nb})` })));
+    if (open) nd.c.forEach(c => walk(c, d + 1));
+  };
+  S.stepTrees.forEach(r => { openNodes.add(r); walk(r, 0); });
+  t.append(el('div', { className: 'prow', style: 'margin-top:4px' }, el('button', { textContent: 'Xuất STEP rút gọn…',
+    title: 'Ghi file .stp mới, bỏ các chi tiết đã xoá khỏi dự án. Cần chọn lại file STEP gốc.', onclick: exportReducedStep })));
+}
+function liveBodies() { const s = new Set(); for (const p of parts()) for (const b of p.triBody) s.add(b); return s; }
+// Xuất STEP rút gọn: vị trí lắp (NAUO) nào mà mọi khối bên dưới đều đã xoá thì bỏ khỏi file gốc.
+async function exportReducedStep() {
+  const live = liveBodies(), trees = S.stepTrees.filter(r => r.f);
+  if (!trees.length) { alert('Cây lắp ráp này nạp từ bản cũ, chưa có thông tin để xuất STEP. Hãy nạp lại file STEP rồi xoá chi tiết lại.'); return; }
+  let tr = trees[0];
+  if (trees.length > 1) {
+    const k = prompt('Dự án có nhiều file STEP. Gõ số thứ tự file cần xuất:\n' + trees.map((r, i) => `${i + 1}. ${r.f}`).join('\n'), '1');
+    tr = trees[(+k || 0) - 1]; if (!tr) return;
+  }
+  const keepU = new Set(), dropU = new Set(); let del = 0, cover = 0;
+  const walk = nd => {                        // trả về [có khối, còn khối sống]
+    let had = nd.b.length > 0, alive = nd.b.some(b => live.has(b));
+    const res = nd.c.map(walk);
+    for (const [h, a] of res) { had ||= h; alive ||= a; }
+    for (const u of nd.u || []) if (alive) keepU.add(u); else if (had) dropU.add(u);
+    return [had, alive];
+  };
+  walk(tr);
+  for (const u of keepU) dropU.delete(u);   // NAUO dùng chung: chỉ bỏ khi mọi nơi dùng nó đều đã xoá
+  const count = (nd, gone) => { gone ||= (nd.u || []).some(u => dropU.has(u)); for (const b of nd.b) if (!live.has(b)) { del++; if (gone) cover++; } nd.c.forEach(c => count(c, gone)); };
+  count(tr, false);
+  if (!del) { alert('Chưa xoá chi tiết nào của ' + tr.f + '. Ẩn chi tiết (chuột phải) rồi bấm Xoá ở mục Chi tiết đang ẩn.'); return; }
+  const file = await new Promise(ok => {
+    const inp = el('input', { type: 'file', accept: '.stp,.step', onchange: () => ok(inp.files[0]) });
+    alert(`Chọn file STEP gốc: ${tr.f}`); inp.click();
+  });
+  if (!file) return;
+  if ((file.name !== tr.f || file.size !== tr.sz) && !confirm(`File vừa chọn (${file.name}) khác file đã nạp (${tr.f}). Vẫn xuất?`)) return;
+  await status(`Đang ghi STEP rút gọn từ ${file.name}…`);
+  try {
+    const url = URL.createObjectURL(new Blob([OCCT_WORKER], { type: 'text/javascript' })), w = new Worker(url);
+    const r = await new Promise((ok, fail) => {
+      w.onmessage = e => e.data.error ? fail(new Error(e.data.error)) : ok(e.data);
+      w.onerror = e => fail(new Error(e.message || 'lỗi luồng xuất STEP'));
+      file.arrayBuffer().then(buf => w.postMessage({ type: 'export', buf, drop: [...dropU] }, [buf]));
+    }).finally(() => { w.terminate(); URL.revokeObjectURL(url); });
+    const out = tr.f.replace(/\.(stp|step)$/i, '') + '-rut-gon.stp';
+    const a = el('a', { href: URL.createObjectURL(new Blob([r.bytes], { type: 'application/step' })), download: out });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    const mb = v => (v / 1048576).toFixed(1) + ' MB';
+    alert(`Đã ghi ${out}\n\n${mb(file.size)} → ${mb(r.bytes.length)}\nBỏ ${r.nauo} vị trí lắp, ${r.pdOut} chi tiết, còn ${r.nOut.toLocaleString()} / ${r.nIn.toLocaleString()} thực thể.` +
+      (cover < del ? `\n\n${del - cover} khối đã xoá vẫn còn trong file: chúng nằm trong cụm lắp dùng chung, cụm đó ở nơi khác vẫn còn.` : ''));
+  } catch (e) { alert('Không xuất được STEP: ' + e.message); }
+  showHits();
+}
+
+// ---------- Giao diện ----------
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'style') e.style.cssText = v;
+    else e[k] = v;
+  }
+  e.append(...kids.flat().filter(c => c != null));
+  return e;
+}
+const num = (value, on, extra = {}) => el('input', { type: 'number', step: 'any', value, onchange: e => on(parseFloat(e.target.value) || 0), ...extra });
+const row = (label, ...inputs) => el('div', { className: 'prow' }, el('label', { textContent: label }), ...inputs);
+const vec3 = (arr, on) => [0, 1, 2].map(i => num(arr[i], v => { arr[i] = v; on(); }, { style: 'width:62px' }));
+
+function refreshAll() { renderTree(); renderProps(); renderJog(); renderCJog(); renderGroup(); renderStepTree(); replan(); showHits(); $('hint').style.display = S.nodes.length ? 'none' : ''; }
+function select(n) { S.sel = n; S.msel.clear(); renderTree(); renderProps(); showHits(); }
+
+function renderTree() {
+  const t = $('tree'); t.innerHTML = '';
+  // Thu gọn: bấm ▸/▾ ở trục để ẩn / hiện các mục bên dưới. Chi tiết tên dạng "Nhóm / Tên" (vd sau khi Tách cụm con) gom vào một dòng nhóm, mặc định thu gọn.
+  // Mục đang chọn luôn được mở ra cho thấy.
+  const selIn = (ids) => S.sel && ids.some(id => id === S.sel.id || isDesc(S.sel, byId(id)));
+  const tg = (open, on) => el('span', { className: 'tg', textContent: open ? '▾' : '▸', onclick: e => { e.stopPropagation(); on(); renderTree(); } });
+  const row = (n, d, label) => {
+    const icon = n.type === 'part' ? el('span', { className: 'ic', textContent: '■', style: 'color:' + n.color })
+      : el('span', { className: 'ic ' + n.kind, textContent: n.kind === 'linear' ? '↔' : '⟳' });
+    const open = n.type === 'axis' && (!S.axClosed.has(n.id) || selIn([n.id]));
+    treeOrder.push(n);
+    t.append(el('div', { className: 'tn' + (S.sel === n || S.msel.has(n) ? ' sel' : ''), style: `padding-left:${6 + d * 16}px`,
+      title: n.type === 'part' ? 'Bấm đúp: phóng tới chi tiết này · Ctrl / Shift + click: chọn nhiều · Chuột phải: gom, xoá…' : '',
+      onclick: e => clickRow(n, e), ondblclick: () => n.type === 'part' && !n.hidden && fit(n.mesh),
+      oncontextmenu: e => { if (n.type === 'axis') { select(n); axisMenu(e, n); return; } if (n.type !== 'part') return; if (!S.msel.has(n)) { S.msel.clear(); S.sel = n; renderTree(); renderProps(); showHits(); } treeMenu(e, S.msel.size ? [...S.msel] : [n]); } },
+      n.type === 'axis' && S.nodes.some(c => c.parent === n.id) ? tg(open, () => S.axClosed.has(n.id) ? S.axClosed.delete(n.id) : S.axClosed.add(n.id)) : el('span', { className: 'tg' }),
+      icon, label,
+      n.type === 'part' && n.nb > 1 ? el('span', { className: 'muted', textContent: ` (${n.nb} khối)` }) : null,
+      n.faded ? el('span', { className: 'muted', textContent: ' · mờ' }) : null));
+    if (open) walk(n.id, d + 1);
+  };
+  const walk = (pid, d) => {
+    const kids = S.nodes.filter(n => (n.parent || null) === pid && !(n.type === 'part' && n.hidden));   // chi tiết ẩn nằm ở danh sách Chi tiết đang ẩn
+    const pre = n => n.type === 'part' && n.name.includes(' / ') ? n.name.slice(0, n.name.indexOf(' / ')) : null;
+    const cnt = {}; kids.forEach(n => { const p = pre(n); if (p) cnt[p] = (cnt[p] || 0) + 1; });
+    const done = new Set();
+    for (const n of kids) {
+      const p = pre(n);
+      if (!p || cnt[p] < 2) { row(n, d, n.name); continue; }
+      if (done.has(p)) continue; done.add(p);
+      const mem = kids.filter(x => pre(x) === p), key = (pid || '') + '|' + p;
+      const open = S.grpOpen.has(key) || mem.includes(S.sel);
+      const flip = () => S.grpOpen.has(key) ? S.grpOpen.delete(key) : S.grpOpen.add(key);
+      t.append(el('div', { className: 'tn' + (mem.every(x => S.msel.has(x)) ? ' sel' : ''), style: `padding-left:${6 + d * 16}px`, title: 'Bấm: chọn cả nhóm, xem thuộc tính · ▸: mở / thu gọn · Ctrl + click: thêm / bớt cả nhóm · Chuột phải: menu cho cả nhóm',
+        onclick: e => { if (e.ctrlKey || e.metaKey || e.shiftKey) { const all = mem.every(x => S.msel.has(x)); if (!S.msel.size && S.sel?.type === 'part') S.msel.add(S.sel); mem.forEach(x => all ? S.msel.delete(x) : S.msel.add(x)); renderTree(); renderProps(); showHits(); return; }
+          S.msel.clear(); mem.forEach(x => S.msel.add(x)); S.sel = null; renderTree(); renderProps(); showHits(); },   // bấm tên nhóm: chọn cả nhóm, hiện thuộc tính nhóm; bấm ▸ để mở / thu gọn
+        oncontextmenu: e => { S.msel.clear(); mem.forEach(x => S.msel.add(x)); renderTree(); showHits(); treeMenu(e, mem); } },
+        tg(open, flip), el('span', { className: 'ic', textContent: '▤' }), p, el('span', { className: 'muted', textContent: ` (${mem.length})` })));
+      if (open) mem.forEach(x => row(x, d + 1, x.name.slice(p.length + 3)));
+    }
+  };
+  treeOrder = [];
+  walk(null, 0);
+  if (!S.nodes.length) t.append(el('div', { className: 'muted', textContent: 'Trống.' }));
+  else if (S.msel.size > 1) t.append(el('div', { className: 'muted', style: 'padding:4px 6px', textContent: `Đang chọn ${S.msel.size} chi tiết · chuột phải để gom nhóm, gộp, ẩn, xoá`}));
+  renderHidden();
+}
+// Chọn nhiều trong cây: Ctrl + click thêm / bớt, Shift + click chọn liền một đoạn (theo thứ tự đang hiện)
+let treeOrder = [];
+function clickRow(n, e) {
+  if (n.type === 'part' && (e.ctrlKey || e.metaKey || e.shiftKey)) {
+    if (!S.msel.size && S.sel?.type === 'part') S.msel.add(S.sel);
+    if (e.shiftKey && S.anchor && treeOrder.includes(S.anchor)) {
+      const a = treeOrder.indexOf(S.anchor), b = treeOrder.indexOf(n);
+      for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (treeOrder[i].type === 'part') S.msel.add(treeOrder[i]);
+    } else { S.msel.has(n) ? S.msel.delete(n) : S.msel.add(n); S.anchor = n; }
+    S.sel = n; renderTree(); renderProps(); showHits(); return;
+  }
+  S.anchor = n; select(n);
+}
+// Menu chuột phải trong cây cho một hoặc nhiều chi tiết
+function treeMenu(e, ps) {
+  e.preventDefault(); e.stopPropagation();
+  ps = ps.filter(p => p.type === 'part' && S.nodes.includes(p));
+  if (!ps.length) return;
+  ctx.innerHTML = '';
+  const item = (txt, fn, tip) => ctx.append(el('div', { textContent: txt, title: tip || '', onclick: () => { closeCtx(); fn(); } }));
+  ctx.append(el('div', { className: 't', textContent: ps.length > 1 ? ps.length + ' chi tiết đang chọn' : ps[0].name }));
+  if (ps.length > 1) {
+    item('▤ Gom nhóm trong cây…', () => groupInTree(ps), 'Gọn cây: các chi tiết vào chung một nhóm thu gọn được, mỗi cái vẫn là chi tiết riêng (Transfer vẫn gắp từng tray).');
+    item('⧉ Gộp thành 1 chi tiết…', () => mergeParts(ps), 'Ghép hình học thành một chi tiết duy nhất, đi cùng nhau, không gắp riêng từng cái được nữa.');
+  }
+  if (ps.some(p => p.name.includes(' / '))) item('Bỏ khỏi nhóm', () => { ps.forEach(p => { const i = p.name.indexOf(' / '); if (i >= 0) p.name = p.name.slice(i + 3); }); refreshAll(); });
+  const who = ps.length > 1 ? `cho ${ps.length} chi tiết` : 'cho chi tiết này';
+  item(`+ Trục thẳng ${who}`, () => newAxis('linear', ps), 'Tạo trục mới (tên gợi ý Axis + tên nhóm) và gắn các chi tiết vào đó');
+  item(`+ Trục xoay ${who}`, () => newAxis('rotary', ps), 'Tạo trục xoay mới và gắn các chi tiết vào đó');
+  const cur = new Set(ps.map(p => p.parent || null)), curName = cur.size === 1 ? ([...cur][0] ? byId([...cur][0])?.name : 'nền') : 'nhiều trục';
+  ctx.append(el('div', { textContent: `⇢ Gắn vào trục có sẵn… (đang: ${curName})`, title: 'Cả nhóm đi theo trục (vd băng tải). Robot / Transfer vẫn gắp riêng từng cái được.',
+    onclick: () => {       // thay menu bằng danh sách trục để chọn
+      const x = ctx.style.left, y = ctx.style.top; ctx.innerHTML = '';
+      ctx.append(el('div', { className: 't', textContent: `Gắn ${ps.length} chi tiết vào:` }));
+      const to = id => { closeCtx(); ps.forEach(p => p.parent = id); S.msel.clear(); rebuild(); refreshAll(); };
+      item('(Cố định vào nền)', () => to(null));
+      axes().forEach(a => item((a.kind === 'linear' ? '↔ ' : '⟳ ') + a.name, () => to(a.id)));
+      ctx.style.left = x; ctx.style.top = Math.min(parseFloat(y), innerHeight - ctx.offsetHeight - 4) + 'px';
+    } }));
+  item(ps.length > 1 ? `Ẩn ${ps.length} chi tiết` : 'Ẩn', () => { ps.forEach(p => { p.hidden = true; applyLook(p); }); S.msel.clear(); renderTree(); renderProps(); showHits(); });
+  item(ps.length > 1 ? `✕ Xoá ${ps.length} chi tiết…` : '✕ Xoá…', () => { S.msel.clear(); purgeParts(ps); });
+  ctx.style.display = 'block';
+  ctx.style.left = Math.min(e.clientX, innerWidth - ctx.offsetWidth - 4) + 'px';
+  ctx.style.top = Math.min(e.clientY, innerHeight - ctx.offsetHeight - 4) + 'px';
+}
+// Menu chuột phải lên trục trong cây
+function axisMenu(e, a) {
+  e.preventDefault(); e.stopPropagation();
+  ctx.innerHTML = '';
+  ctx.append(el('div', { className: 't', textContent: (a.kind === 'linear' ? '↔ ' : '⟳ ') + a.name }));
+  ctx.append(el('div', { textContent: '✕ Xoá trục này…', onclick: () => {
+    closeCtx();
+    const kids = S.nodes.filter(c => c.parent === a.id), nSt = S.steps.filter(s => s.axis === a.id).length, up = a.parent ? byId(a.parent)?.name : 'nền';
+    if (!confirm(`Xoá trục "${a.name}"?\n\n` + (kids.length ? `• ${kids.length} chi tiết / trục gắn vào nó chuyển sang ${up} (giữ nguyên vị trí ở home).\n` : '')
+      + (nSt ? `• ${nSt} bước chạy trục này bị xoá.\n` : '') + (a.tcp ? '• Trục này đang mang TCP robot: bỏ luôn robot.\n' : '') + '\nCác chi tiết không bị xoá.')) return;
+    if (S.robot === a.id) S.robot = null;
+    del(a); refreshAll();
+  } }));
+  ctx.style.display = 'block';
+  ctx.style.left = Math.min(e.clientX, innerWidth - ctx.offsetWidth - 4) + 'px';
+  ctx.style.top = Math.min(e.clientY, innerHeight - ctx.offsetHeight - 4) + 'px';
+}
+// Gom nhóm: đặt tên dạng "Nhóm / tên cũ" để cây gom vào một dòng thu gọn được. Không đổi hình học, không đổi id: bước gắp, lặp gắp vẫn dùng được.
+function groupInTree(ps) {
+  const base = p => { const i = p.name.indexOf(' / '); return i >= 0 ? p.name.slice(i + 3) : p.name; };
+  const guess = (() => { const ns = ps.map(base); let k = 0; while (k < ns[0].length && ns.every(s => s[k] === ns[0][k])) k++; return ns[0].slice(0, k).replace(/[\s._-]+$/, '') || 'Nhóm'; })();
+  const nm = prompt(`Tên nhóm cho ${ps.length} chi tiết:`, guess);
+  if (!nm || !nm.trim()) return;
+  ps.forEach(p => p.name = nm.trim() + ' / ' + base(p));
+  new Set(ps.map(p => p.parent || null)).forEach(pid => S.grpOpen.delete((pid || '') + '|' + nm.trim()));   // mới gom: để thu gọn
+  S.msel.clear(); refreshAll();
+}
+// Gộp hình học nhiều chi tiết thành một. Bước gắp / lặp gắp đang trỏ tới các chi tiết này chuyển sang chi tiết mới.
+function mergeParts(ps) {
+  if (new Set(ps.map(p => p.parent || null)).size > 1) { alert('Các chi tiết đang gắn vào những trục khác nhau. Chỉ gộp được các chi tiết cùng gắn vào một trục (hoặc cùng đứng yên).'); return; }
+  const nm = prompt(`Gộp ${ps.length} chi tiết thành 1 chi tiết (không gắp riêng từng cái được nữa).\nNếu chỉ muốn cây gọn mà vẫn gắp riêng từng cái, bấm Huỷ và dùng "Gom nhóm trong cây".\n\nTên chi tiết mới:`, ps[0].name.split(' / ')[0]);
+  if (!nm || !nm.trim()) return;
+  const ids = new Set(ps.map(p => p.id)), wasHidden = ps.every(p => p.hidden);
+  S.bsel.clear(); ps.forEach(p => S.bsel.set(p.id, new Set(p.triBody)));
+  const n = groupSelected(nm.trim(), true);
+  n.hidden = wasHidden;
+  for (const st of S.steps) {
+    if (ids.has(st.part)) st.part = n.id;
+    if (st.seq) { st.seq = [...new Set(st.seq.map(id => ids.has(id) ? n.id : id))]; if (st.seq.length < 2) { delete st.seq; delete st.seqN; } }
+  }
+  for (const p of parts()) if (ids.has(p.rideOn)) p.rideOn = n.id;
+  S.msel.clear(); S.sel = n; rebuild(); refreshAll();
+}
+function setHidden(p, on) { p.hidden = on; applyLook(p); renderTree(); renderProps(); showHits(); }
+// Thu gọn / mở rộng mọi mục ở hai cột bằng cách bấm tiêu đề; nhớ trạng thái giữa các lần mở.
+// Một mục = tiêu đề h3 và các phần tử sau nó cho tới h3 kế tiếp.
+const fold = JSON.parse(localStorage.getItem('fold') || '{}');
+if (localStorage.getItem('hidOpen') === '0') { fold.hid = true; localStorage.removeItem('hidOpen'); }   // trạng thái của bản cũ
+function applyFold(h) {
+  const closed = !!fold[h.dataset.k];
+  h.classList.toggle('closed', closed);
+  for (let e = h.nextElementSibling; e && e.tagName !== 'H3'; e = e.nextElementSibling) e.classList.toggle('folded', closed);
+}
+document.querySelectorAll('aside h3').forEach(h => {
+  h.dataset.k = h.dataset.k || h.textContent.trim();
+  h.title = 'Bấm để thu gọn / mở rộng';
+  h.onclick = () => { fold[h.dataset.k] = !fold[h.dataset.k]; localStorage.setItem('fold', JSON.stringify(fold)); applyFold(h); };
+  applyFold(h);
+});
+function renderHidden() {
+  const h = $('hid'); h.innerHTML = '';
+  const hs = parts().filter(p => p.hidden);
+  $('hidH').textContent = `Chi tiết đang ẩn${hs.length ? ` (${hs.length})` : ''}`;
+  if (!hs.length) { h.append(el('div', { className: 'muted', textContent: 'Không có. Chuột phải lên chi tiết để ẩn.' })); return; }
+  for (const p of hs) h.append(el('div', { className: 'prow' }, el('span', { textContent: p.name, title: p.name }),
+    el('button', { textContent: 'Hiện', onclick: () => setHidden(p, false) }),
+    el('button', { textContent: 'Xoá', title: 'Xoá hẳn khỏi dự án (không hoàn tác được)', onclick: () => purgeParts([p]) })));
+  if (hs.length > 1) h.append(el('div', { className: 'prow' },
+    el('button', { textContent: 'Hiện tất cả (' + hs.length + ')', onclick: () => { hs.forEach(p => { p.hidden = false; applyLook(p); }); renderTree(); renderProps(); showHits(); } }),
+    el('button', { textContent: 'Xoá tất cả', onclick: () => purgeParts(hs) })));
+}
+// Xoá hẳn các chi tiết đang ẩn để dự án nhẹ hơn. Cây lắp ráp STEP vẫn giữ nút của chúng (ẩn đi) để xuất STEP rút gọn.
+function purgeParts(ps) {
+  const tri = ps.reduce((s, p) => s + p.triBody.length, 0);
+  if (!confirm(`Xoá hẳn ${ps.length} chi tiết (${tri.toLocaleString()} tam giác) khỏi dự án?\n\n` +
+    ps.slice(0, 10).map(p => '• ' + p.name).join('\n') + (ps.length > 10 ? `\n… và ${ps.length - 10} chi tiết khác` : '') +
+    '\n\nKhông hoàn tác được. Muốn lấy lại phải mở file dự án đã lưu trước đó, hoặc nạp lại file STEP.')) return;
+  for (const p of ps) { for (const c of S.nodes) if (c.parent === p.id) c.parent = p.parent; removePart(p); }
+  if (S.sel && !S.nodes.includes(S.sel)) S.sel = null;
+  S.bsel.clear();
+  rebuild();
+  refreshAll();
+}
+
+// Dời / xoay cả nhóm: nhập lượng thêm vào rồi bấm nút (mỗi chi tiết có vị trí riêng nên không hiện một giá trị chung).
+// Xoay quanh tâm hộp bao của cả nhóm, giữ nguyên vị trí các chi tiết với nhau.
+function moveRows(ps) {
+  const dP = [0, 0, 0], dR = [0, 0, 0];
+  const inp = arr => [0, 1, 2].map(i => el('input', { type: 'number', value: 0, step: 'any', style: 'width:62px', oninput: e => arr[i] = +e.target.value || 0 }));
+  const mat = p => new THREE.Matrix4().compose(new THREE.Vector3().fromArray(p.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rot[0] * DEG, p.rot[1] * DEG, p.rot[2] * DEG)), new THREE.Vector3(1, 1, 1));
+  const done = () => { rebuild(); refreshAll(); };
+  const move = () => { if (!dP.some(v => v)) return; ps.forEach(p => p.pos = p.pos.map((v, i) => +(v + dP[i]).toFixed(3))); done(); };
+  const rotate = () => {
+    if (!dR.some(v => v)) return;
+    const box = new THREE.Box3(); ps.forEach(p => box.union(p.mesh.geometry.boundingBox.clone().applyMatrix4(mat(p))));   // tâm nhóm trong hệ của trục cha
+    const c = box.getCenter(new THREE.Vector3()), qg = new THREE.Quaternion().setFromEuler(new THREE.Euler(dR[0] * DEG, dR[1] * DEG, dR[2] * DEG));
+    ps.forEach(p => {
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rot[0] * DEG, p.rot[1] * DEG, p.rot[2] * DEG)).premultiply(qg);
+      const e = new THREE.Euler().setFromQuaternion(q);
+      p.pos = new THREE.Vector3().fromArray(p.pos).sub(c).applyQuaternion(qg).add(c).toArray().map(v => +v.toFixed(3));
+      p.rot = [e.x, e.y, e.z].map(v => +(v / DEG).toFixed(4));
+    });
+    done();
+  };
+  return [row('Dời thêm X Y Z', ...inp(dP), el('button', { textContent: 'Dời', title: 'Dời cả nhóm thêm một đoạn (mm)', onclick: move })),
+    row('Xoay thêm X Y Z (°)', ...inp(dR), el('button', { textContent: 'Xoay', title: 'Xoay cả nhóm quanh tâm của nhóm', onclick: rotate }))];
+}
+// Thuộc tính khi chọn nhiều chi tiết (bấm tên nhóm, hoặc Ctrl / Shift + click): sửa chung cho cả nhóm
+function multiProps(box, ps) {
+  const pre = p => p.name.includes(' / ') ? p.name.slice(0, p.name.indexOf(' / ')) : null;
+  const g = pre(ps[0]), same = g && ps.every(p => pre(p) === g);
+  const par = new Set(ps.map(p => p.parent || null)), p1 = par.size === 1 ? [...par][0] : undefined;
+  const done = () => { rebuild(); refreshAll(); };
+  box.append(el('div', { className: 'muted', textContent: `Đang chọn ${ps.length} chi tiết` + (same ? ` (nhóm "${g}")` : '') + ': ' + ps.slice(0, 4).map(p => p.name.split(' / ').pop()).join(', ') + (ps.length > 4 ? '…' : '') }));
+  box.append(
+    same ? row('Tên nhóm', el('input', { value: g, title: 'Đổi tên nhóm cho mọi chi tiết trong nhóm', onchange: e => { const v = e.target.value.trim(); ps.forEach(p => p.name = (v ? v + ' / ' : '') + p.name.split(' / ').slice(1).join(' / ')); refreshAll(); } }))
+      : row('Nhóm', el('button', { textContent: '▤ Gom nhóm…', onclick: () => groupInTree(ps) })),
+    row('Gắn vào trục', el('select', { onchange: e => { ps.forEach(p => p.parent = e.target.value || null); done(); } },
+      p1 === undefined ? el('option', { value: '__', textContent: '(nhiều trục khác nhau)', selected: true, disabled: true }) : null,
+      el('option', { value: '', textContent: '(Cố định vào nền)', selected: p1 === null }),
+      axes().map(a => el('option', { value: a.id, textContent: a.name, selected: a.id === p1 })))),
+    row('Trục mới', el('button', { textContent: '+ Trục thẳng', title: 'Tạo trục tên Axis + tên nhóm, gắn cả nhóm vào', onclick: () => newAxis('linear', ps) }),
+      el('button', { textContent: '+ Trục xoay', onclick: () => newAxis('rotary', ps) })),
+    ...moveRows(ps),
+    row('Màu', el('input', { type: 'color', value: ps[0].color, title: 'Đặt cùng một màu cho cả nhóm', onchange: e => { ps.forEach(p => { p.color = e.target.value; p.cad = false; applyLook(p); }); renderTree(); } })),
+    row('', el('button', { textContent: ps.every(p => p.faded) ? 'Bỏ mờ' : 'Làm mờ', onclick: () => { const on = !ps.every(p => p.faded); ps.forEach(p => { p.faded = on; applyLook(p); }); renderTree(); renderProps(); } }),
+      el('button', { textContent: 'Ẩn', onclick: () => { ps.forEach(p => { p.hidden = true; applyLook(p); }); S.msel.clear(); renderTree(); renderProps(); showHits(); } })),
+    row('', el('button', { textContent: '⧉ Gộp thành 1', title: 'Ghép thành một chi tiết duy nhất (không gắp riêng từng cái được nữa)', onclick: () => mergeParts(ps) }),
+      el('button', { textContent: '✕ Xoá', onclick: () => { S.msel.clear(); purgeParts(ps); } })));
+}
+function renderProps() {
+  const box = $('props'); box.innerHTML = '';
+  if (S.msel.size > 1) { multiProps(box, [...S.msel].filter(p => S.nodes.includes(p))); return; }
+  const n = S.sel;
+  if (!n) { box.append(el('div', { className: 'muted', textContent: 'Click một chi tiết trên hình hoặc trong cây để sửa.' })); return; }
+  const parentSel = el('select', { onchange: e => { n.parent = e.target.value || null; rebuild(); } },
+    el('option', { value: '', textContent: '(Cố định vào nền)' }),
+    axes().filter(a => a !== n && !isDesc(a, n)).map(a => el('option', { value: a.id, textContent: a.name, selected: a.id === n.parent })));
+  box.append(
+    row('Tên', el('input', { value: n.name, onchange: e => { n.name = e.target.value; renderTree(); renderJog(); renderSteps(); renderGantt(); } })),
+    row('Gắn vào trục', parentSel));
+  if (n.type === 'part') {
+    const sz = n.mesh.geometry.boundingBox.getSize(new THREE.Vector3());
+    const on = S.grips?.get(n.id)?.find(s => s.ride && s.t === 0), carry = [...(S.grips || [])].filter(([, sg]) => sg[0]?.ride && sg[0].t === 0 && sg[0].tool === n.id).map(([id]) => byId(id)?.name);
+    box.append(
+      row('Nằm trên', el('select', { title: 'Chi tiết này đi theo vật nào khi chưa bị gắp riêng (hàng trên tray, tray trên chồng tray). Tự động: app xét theo vị trí; chọn tay nếu app nhận nhầm.',
+          onchange: e => { const v = e.target.value; n.noRide = v === 'none'; n.rideOn = v === 'none' || v === 'auto' ? null : v; replan(); renderProps(); } },
+        el('option', { value: 'auto', selected: !n.noRide && !n.rideOn, textContent: 'Tự động' + (!n.noRide && !n.rideOn ? ': ' + (on ? byId(on.tool)?.name : 'không nằm trên vật nào') : '') }),
+        el('option', { value: 'none', selected: !!n.noRide, textContent: 'Không đi theo vật nào' }),
+        parts().filter(q => q !== n && byId(q.parent)?.kind !== 'rotary').map(q => el('option', { value: q.id, selected: n.rideOn === q.id, textContent: q.name })))),
+      row('Tách cụm con', el('select', { id: 'splitDepth', title: 'Số cấp của cây STEP sẽ tách. Vd chồng tray: 1 cấp = từng tray kèm hàng, 2 cấp = từng tray và từng món hàng riêng.' },
+          [1, 2, 3].map(d => el('option', { value: d, selected: d === 2, textContent: d + ' cấp' }))),
+        el('button', { textContent: 'Tách', title: 'Mỗi cụm con trong cây STEP thành một chi tiết riêng (vd mỗi tray, mỗi món hàng). Cụm thấp nhất giữ tên và các bước cũ.', onclick: () => splitPart(n, +$('splitDepth').value) })),
+      ...(carry.length ? [row('Đang chở', el('span', { className: 'muted', textContent: carry.length + ' vật: ' + carry.slice(0, 6).join(', ') + (carry.length > 6 ? '…' : '') }))] : []),
+      row('Dời X Y Z (mm)', ...vec3(n.pos, rebuild)),
+      row('Xoay X Y Z (°)', ...vec3(n.rot, rebuild)),
+      row('Màu', el('input', { type: 'color', value: n.color, oninput: e => { n.color = e.target.value; n.cad = false; applyLook(n); renderTree(); renderProps(); } }),
+        n.triCol ? el('label', { style: 'margin-left:10px', title: 'Tô theo màu trong file CAD (STEP). Bỏ chọn để dùng một màu chung.' },
+          el('input', { type: 'checkbox', checked: n.cad, onchange: e => { n.cad = e.target.checked; applyLook(n); } }), ' Màu CAD') : null),
+      row('Hiển thị',
+        el('label', {}, el('input', { type: 'checkbox', checked: n.faded, onchange: e => { n.faded = e.target.checked; applyLook(n); renderTree(); } }), ' Mờ'),
+        el('label', { style: 'margin-left:10px' }, el('input', { type: 'checkbox', checked: n.hidden, onchange: e => { n.hidden = e.target.checked; applyLook(n); renderTree(); showHits(); } }), ' Ẩn')),
+      el('div', { className: 'muted', textContent: `Kích thước: ${sz.x.toFixed(1)} × ${sz.y.toFixed(1)} × ${sz.z.toFixed(1)} mm · ${(n.mesh.geometry.attributes.position.count / 3) | 0} tam giác` }));
+  } else {
+    const u = n.kind === 'linear' ? 'mm' : '°';
+    box.append(
+      row('Loại', el('select', { onchange: e => { n.kind = e.target.value; rebuild(); } },
+        el('option', { value: 'linear', textContent: 'Tịnh tiến (servo, xilanh)', selected: n.kind === 'linear' }),
+        el('option', { value: 'rotary', textContent: 'Xoay (khớp robot, bàn xoay)', selected: n.kind === 'rotary' }))),
+      row('Tâm X Y Z (mm)', ...vec3(n.pivot, rebuild)),
+      row('Lấy tâm từ',
+        el('button', { textContent: 'Điểm vừa click', disabled: !S.pick, title: 'Click lên hình trước, rồi chọn lại trục này', onclick: () => { n.pivot = [...S.pick.point]; rebuild(); } }),
+        el('button', { textContent: 'Tâm khối vừa click', disabled: !S.pick, title: 'Tâm hộp bao của khối (chi tiết trong STEP) vừa click, vd cái chốt xoay', onclick: () => { n.pivot = [...S.pick.center]; rebuild(); } }),
+        el('button', { textContent: 'Trục từ mặt tròn', disabled: !S.pick, title: 'Alt+click lên mặt trụ (vỏ motor, trục, lỗ) hoặc mặt phẳng tròn (mặt bích), rồi bấm: điền cả tâm lẫn hướng theo đường tâm của mặt đó', onclick: () => axisFromPick(n) })),
+      row('Hướng X Y Z', ...vec3(n.dir, rebuild)),
+      ...n.tcp ? [row('TCP X Y Z (mm)', ...vec3(n.tcp.pos, rebuild)), row('TCP RX RY RZ (°)', ...vec3(n.tcp.rot, rebuild)),
+        row('', el('button', { textContent: 'Bỏ TCP', onclick: () => { delete n.tcp; rebuild(); } }))]
+        : [row('TCP robot', el('button', { textContent: 'Đặt TCP: điểm vừa click', disabled: !S.pick, title: 'Trục này là trục cuối của robot (vd J6). Alt+click lên mũi tool trước.',
+            onclick: () => { n.tcp = { pos: [...S.pick.point], rot: [0, 0, 0] }; S.robot = n.id; rebuild(); } }),
+          el('button', { textContent: 'Đặt TCP: tâm trục', onclick: () => { n.tcp = { pos: [...n.pivot], rot: [0, 0, 0] }; S.robot = n.id; rebuild(); } }))],
+      row(`Hành trình (${u})`, num(n.min, v => { n.min = v; renderJog(); replan(); }), num(n.max, v => { n.max = v; renderJog(); replan(); })),
+      row(`Tốc độ (${u}/s)`, num(n.speed, v => { n.speed = Math.max(1e-3, v); replan(); })),
+      row(`Gia tốc (${u}/s²)`, num(n.accel, v => { n.accel = Math.max(1e-3, v); replan(); })),
+      el('div', { className: 'muted', textContent: n.kind === 'rotary' ? 'Tâm = một điểm trên trục quay. Hướng theo quy tắc bàn tay phải.' : 'Giá trị dương = đi theo hướng.' }));
+  }
+  box.append(el('div', { style: 'margin-top:6px;display:flex;gap:6px' },
+    el('button', { textContent: '↺ Khôi phục', title: 'Đưa các thông số về giá trị ban đầu (lúc tạo, mở dự án hoặc lần Lưu dự án gần nhất)', onclick: () => restore(n) }),
+    el('button', { textContent: 'Xoá', onclick: () => del(n) })));
+}
+
+function renderJog() {
+  const j = $('jog'); j.innerHTML = '';
+  for (const a of axes()) {
+    const rng = el('input', { type: 'range', min: a.min, max: a.max, step: 'any', value: a.value });
+    const nb = el('input', { type: 'number', step: 'any', value: +a.value.toFixed(3), style: 'width:70px' });
+    const set = v => { a.value = Math.min(a.max, Math.max(a.min, v)); a.jogSet(a.value); S.playing = false; updPlay(); applyValues(); showHits(); };
+    a.jogSet = v => { rng.value = v; nb.value = +v.toFixed(3); };
+    rng.oninput = e => set(+e.target.value);
+    nb.onchange = e => set(+e.target.value);
+    j.append(el('div', { className: 'jrow' }, el('span', { textContent: a.name, title: a.name }), rng, nb, el('span', { className: 'muted', textContent: a.kind === 'linear' ? 'mm' : '°' })));
+  }
+  if (!axes().length) j.append(el('div', { className: 'muted', textContent: 'Chưa có trục.' }));
+}
+
+function delSelSteps() {
+  const n = S.steps.filter(s => S.stepSel.has(s)).length;
+  if (!n || !confirm(`Xoá ${n} bước đang chọn?`)) return;
+  S.steps = S.steps.filter(s => !S.stepSel.has(s)); S.stepSel.clear(); S.stepAnchor = null;
+  replan();
+}
+function renderSteps() {
+  const tb = $('steps'); tb.innerHTML = '';
+  const nSel = S.steps.filter(s => S.stepSel.has(s)).length, bd = $('btnDelSteps');
+  bd.style.display = nSel ? '' : 'none'; bd.textContent = `🗑 Xoá ${nSel} bước đã chọn`;
+  const LS = S.steps.filter(s => laneOf(s) === S.lane);
+  renderLanes();
+  LS.forEach((st, i) => {
+    const r = S.plan.rowOf?.get(st);
+    const axSel = el('select', { onchange: e => {
+        st.axis = e.target.value;
+        const g = st.axis === GRIP || st.axis === REL;
+        if ((st.axis === WAIT || g) && st.time == null) st.time = g ? 0.3 : 0.5;
+        if (g && !byId(st.part)) st.part = (S.sel?.type === 'part' ? S.sel : parts()[0])?.id;
+        if (st.axis === GRIP && !byId(st.tool)) st.tool = (robots()[0] || axes()[axes().length - 1])?.id;
+        if ((st.axis === SIG || st.axis === WSIG) && !st.sig) st.sig = sigNames()[0] || 'Tín hiệu 1';
+        if (st.axis !== WAIT && !g && st.target == null) st.target = 0;
+        replan(); } },
+      el('option', { value: WAIT, textContent: '⏱ Chờ', selected: st.axis === WAIT }),
+      el('option', { value: GRIP, textContent: '✊ Gắp vật', selected: st.axis === GRIP }),
+      el('option', { value: REL, textContent: '✋ Nhả vật', selected: st.axis === REL }),
+      el('option', { value: SIG, textContent: '📤 Báo tín hiệu', selected: st.axis === SIG }),
+      el('option', { value: WSIG, textContent: '📥 Chờ tín hiệu', selected: st.axis === WSIG }),
+      st.axis === ROBOT ? el('option', { value: ROBOT, textContent: '🤖 Robot', selected: true }) : null,
+      axes().map(a => el('option', { value: a.id, textContent: a.name, selected: a.id === st.axis })));
+    const tsec = num(st.time, v => { st.time = Math.max(0, v); replan(); }, { title: 'thời gian của bước, giây (đóng / mở kẹp)', style: 'width:46px' });
+    const val = st.axis === WAIT ? num(st.time, v => { st.time = Math.max(0, v); replan(); }, { title: 'giây' })
+      : (st.axis === GRIP || st.axis === REL) ? el('div', { className: 'gripc' },
+        el('select', { title: 'Vật được gắp / nhả', onchange: e => { st.part = e.target.value; replan(); } },
+          parts().map(p => el('option', { value: p.id, textContent: p.name, selected: p.id === st.part }))),
+        st.axis === GRIP ? el('select', { title: 'Gắn vật vào trục nào (trục cuối của robot, vd J6)', onchange: e => { st.tool = e.target.value; replan(); } },
+          axes().map(a => el('option', { value: a.id, textContent: 'vào ' + a.name, selected: a.id === st.tool }))) : null,
+        tsec,
+        st.axis === GRIP ? el('button', { className: 'sm' + (st.seq?.length > 1 ? ' pri' : ''), textContent: st.seq?.length > 1 ? `⟳ ${st.seq.length} vật` : '⟳',
+          title: st.seq?.length > 1 ? 'Lặp gắp: vòng 1 gắp ' + st.seq.map((id, k) => `${k + 1}. ${byId(id)?.name || '?'}`).join(', ') + '\nBấm để tắt.'
+            : 'Lặp gắp: mỗi vòng của luồng gắp một vật cùng loại trên cùng tray (vật 1, rồi 2, 3...), điểm robot quanh chỗ gắp tự dời theo', onclick: () => toggleSeq(st) }) : null)
+      : st.axis === ROBOT ? robotCell(st)
+      : (st.axis === SIG || st.axis === WSIG) ? sigInput(st)
+      : laneCycles(S.lanes.find(l => l.id === S.lane)) > 1 ? el('div', { style: 'display:flex;align-items:center;gap:3px;white-space:nowrap',
+          title: `Đích ở vòng k = đích + k × bước mỗi vòng (vòng 1: k = 0). Vd đặt tray lên chồng ra cao dần 25 mm: bước = 25.` },
+          num(st.target, v => { st.target = v; replan(); }, { title: byId(st.axis)?.kind === 'rotary' ? 'độ' : 'mm', style: 'width:62px' }),
+          el('span', { className: 'muted', textContent: '+' }),
+          num(st.inc || 0, v => { st.inc = v || undefined; replan(); }, { title: 'Bước cộng thêm mỗi vòng (mm hoặc độ), nhân với số thứ tự vòng', style: 'width:46px' }),
+          el('span', { className: 'muted', textContent: '× vòng' }))
+      : num(st.target, v => { st.target = v; replan(); }, { title: byId(st.axis)?.kind === 'rotary' ? 'độ' : 'mm' });
+    const mv = d => { const o = LS[i + d]; if (!o) return; const a = S.steps.indexOf(st), b = S.steps.indexOf(o); [S.steps[a], S.steps[b]] = [o, st]; replan(); };
+    const tr = el('tr', { className: S.stepSel.has(st) ? 'ssel' : '' },
+      el('td', { className: 'dragh', title: 'Click: chọn bước · Ctrl+click: thêm/bớt · Shift+click: chọn liền một đoạn · Giữ chuột rồi kéo: dời các bước đang chọn',
+        onmousedown: () => tr.draggable = true, onmouseup: () => tr.draggable = false,
+        onclick: e => {
+          if (e.shiftKey && S.stepAnchor != null) { const a = Math.min(S.stepAnchor, i), b = Math.max(S.stepAnchor, i);
+            if (!e.ctrlKey) S.stepSel.clear(); for (let k = a; k <= b; k++) S.stepSel.add(LS[k]); }
+          else if (e.ctrlKey || e.metaKey) { S.stepSel.has(st) ? S.stepSel.delete(st) : S.stepSel.add(st); S.stepAnchor = i; }
+          else { const only = S.stepSel.size === 1 && S.stepSel.has(st); S.stepSel.clear(); if (!only) S.stepSel.add(st); S.stepAnchor = i; }
+          renderSteps(); } }, '⠿ ' + (i + 1)),
+      el('td', {}, el('input', { type: 'checkbox', checked: !!st.withPrev, disabled: i === 0, title: 'Chạy song song với bước trên', onchange: e => { st.withPrev = e.target.checked; replan(); } })),
+      el('td', {}, el('input', { className: 'nm', value: st.name || '', placeholder: stepName({ ...st, name: '' }), onchange: e => { st.name = e.target.value; renderGantt(); } })),
+      el('td', {}, el('div', { style: 'display:flex;flex-direction:column;gap:2px;align-items:flex-start' }, axSel, val)),
+      el('td', { textContent: r ? (r.t1 - r.t0).toFixed(3) : '' }),
+      el('td', {}, el('div', { className: 'act' },              // hai hàng cho gọn: chạy ở vòng nào / ↑ ↓ ✕ ＋
+        laneCycles(S.lanes.find(l => l.id === S.lane)) > 1 ? whenSel(st, LS) : null,
+        el('button', { className: 'sm', textContent: '↑', title: 'Lên một dòng', onclick: () => mv(-1) }),
+        el('button', { className: 'sm', textContent: '↓', title: 'Xuống một dòng', onclick: () => mv(1) }),
+        el('button', { className: 'sm', textContent: '✕', title: 'Xoá bước', onclick: () => { S.steps.splice(S.steps.indexOf(st), 1); replan(); } }),
+        insSel(st))));
+    tr.ondragstart = e => { S.dragI = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', '');
+      if (!S.stepSel.has(st)) { S.stepSel.clear(); S.stepSel.add(st); }
+      tb.querySelectorAll('tr.ssel').forEach(x => x.classList.add('dragging')); tr.classList.add('dragging'); };
+    tr.ondragend = () => { tr.draggable = false; tb.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); tb.querySelectorAll('.dropB,.dropA').forEach(x => x.classList.remove('dropB', 'dropA')); };
+    tr.ondragover = e => { if (S.dragI == null) return; e.preventDefault();
+      const after = e.clientY > tr.getBoundingClientRect().top + tr.offsetHeight / 2;
+      tb.querySelectorAll('.dropB,.dropA').forEach(x => x.classList.remove('dropB', 'dropA')); tr.classList.add(after ? 'dropA' : 'dropB'); };
+    tr.ondrop = e => { e.preventDefault(); const from = S.dragI; S.dragI = null; if (from == null) return;
+      // dời mọi bước đang chọn (giữ thứ tự của chúng) tới trên / dưới dòng được thả
+      if (S.stepSel.has(st)) { renderSteps(); return; }
+      const after = e.clientY > tr.getBoundingClientRect().top + tr.offsetHeight / 2;
+      const moving = S.steps.filter(s => S.stepSel.has(s)), rest = S.steps.filter(s => !S.stepSel.has(s));
+      moving.forEach(s => s.lane = S.lane);
+      rest.splice(rest.indexOf(st) + (after ? 1 : 0), 0, ...moving);
+      S.steps = rest; S.stepAnchor = null; replan(); };
+    tb.append(tr);
+  });
+  if (!LS.length) tb.append(el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'Chưa có bước. Bấm "+ Bước" hoặc jog trục rồi "+ Teach".' })));
+  const canMerge = robots().some(r => { const ids = new Set(chainOf(r).map(x => x.id)); return LS.some((s, i) => ids.has(s.axis) && LS[i + 1]?.withPrev && ids.has(LS[i + 1].axis)); });
+  if (canMerge) tb.append(el('tr', {}, el('td', { colSpan: 6 }, el('button', { textContent: '🤖 Gộp các bước khớp robot thành điểm',
+    title: 'Mỗi nhóm J1..J6 chạy song song thành một dòng "Robot → P..." có toạ độ tool', onclick: mergeRobotSteps }))));
+}
+// Tên tín hiệu đã dùng (để gợi ý); ô nhập tên tín hiệu của bước báo / chờ
+const sigNames = () => [...new Set(S.steps.filter(s => (s.axis === SIG || s.axis === WSIG) && s.sig).map(s => s.sig))];
+function sigInput(st) {
+  const dl = 'sigdl';
+  if (!$(dl)) document.body.append(el('datalist', { id: dl }));
+  $(dl).replaceChildren(...sigNames().map(n => el('option', { value: n })));
+  const other = S.steps.filter(s => s !== st && s.sig === st.sig && laneOf(s) !== laneOf(st))
+    .map(s => `${s.axis === SIG ? 'báo' : 'chờ'} ở luồng ${laneName(laneOf(s))}`);
+  const i = el('input', { value: st.sig || '', placeholder: 'tên tín hiệu', style: 'width:120px',
+    title: other.length ? 'Cùng tín hiệu: ' + [...new Set(other)].join(', ') : '⚠ Chưa luồng nào khác dùng tín hiệu này',
+    onchange: e => { st.sig = e.target.value.trim(); replan(); } });
+  i.setAttribute('list', dl);
+  return i;
+}
+// Thanh luồng phía trên bảng bước: chọn luồng, thêm, đổi tên, xoá; số vòng lặp
+function renderLanes() {
+  const box = $('lanes'); box.innerHTML = '';
+  for (const l of S.lanes) {
+    const n = S.steps.filter(s => laneOf(s) === l.id).length, end = S.plan?.laneEnd?.[l.id];
+    box.append(el('button', { className: 'lane' + (l.id === S.lane ? ' on' : ''), title: 'Bấm để xem / sửa bước của luồng này · Bấm đúp để đổi tên',
+      textContent: `${l.name} (${n}${end != null && n ? ' · ' + end.toFixed(2) + ' s' : ''})`,
+      onclick: () => { if (S.lane !== l.id) { S.lane = l.id; S.stepSel.clear(); S.stepAnchor = null; renderSteps(); } },
+      ondblclick: () => { const v = prompt('Tên luồng', l.name); if (v?.trim()) { l.name = v.trim(); renderSteps(); renderGantt(); } } }));
+  }
+  box.append(
+    el('button', { className: 'sm', textContent: '+ Luồng', title: 'Thêm luồng chạy song song (vd Conveyor, Transfer, Robot)', onclick: () => {
+      const v = prompt('Tên luồng mới (vd Conveyor, Transfer, Robot)', 'Luồng ' + (S.lanes.length + 1)); if (!v?.trim()) return;
+      const id = 'L' + Date.now().toString(36); S.lanes.push({ id, name: v.trim() }); S.lane = id; S.stepSel.clear(); replan(); } }),
+    S.lanes.length > 1 ? el('button', { className: 'sm', textContent: '✕ Xoá luồng', onclick: () => {
+      const n = S.steps.filter(s => laneOf(s) === S.lane).length;
+      if (!confirm(`Xoá luồng "${laneName(S.lane)}"${n ? ` và ${n} bước của nó` : ''}?`)) return;
+      S.steps = S.steps.filter(s => laneOf(s) !== S.lane); S.lanes = S.lanes.filter(l => l.id !== S.lane); S.lane = S.lanes[0].id; replan(); } }) : '',
+    el('label', { className: 'muted', title: 'Luồng đang xem lặp lại các bước của nó N lần (mỗi luồng đặt riêng), để thấy luồng nào phải đứng chờ luồng nào' }, ' Luồng này lặp ',
+      el('input', { type: 'number', min: 1, max: 200, value: laneCycles(S.lanes.find(l => l.id === S.lane)), style: 'width:44px',
+        onchange: e => { S.lanes.find(l => l.id === S.lane).cycles = Math.max(1, Math.min(200, Math.round(+e.target.value || 1))); replan(); } }), ' vòng'));
+}
+// Chọn bước chạy ở vòng nào (khi luồng lặp nhiều vòng)
+function whenSel(st, LS) {
+  const G = LS.find(s => s.axis === GRIP && s.seq?.length > 1)?.seqN || 1, w = whenOf(st);
+  const o = (v, t) => el('option', { value: v, textContent: t, selected: w === v });
+  return el('select', { className: 'wsel' + (w ? ' pri' : ''), title: 'Bước này chạy ở vòng nào của luồng' + (G > 1 ? `. Đầu / cuối tray: vòng đầu / cuối của mỗi nhóm ${G} vật` : ''),
+      onchange: e => { st.when = e.target.value; delete st.once; replan(); } },
+    o('', 'mọi vòng'), o('first', 'chỉ vòng 1'), o('rest', 'trừ vòng 1'), o('notLast', 'trừ v. cuối'),
+    G > 1 ? o('gFirst', 'đầu tray') : null, G > 1 ? o('gLast', 'cuối tray') : null);
+}
+// Bật / tắt lặp gắp cho bước gắp st: vòng k của luồng gắp vật thứ k. Tự đặt số vòng, đánh dấu điểm robot quanh chỗ gắp là "dời theo vật",
+// bước chờ tín hiệu từ luồng không lặp thì "chỉ vòng 1", luồng bắt tay hai chiều với luồng này thì lặp cùng số vòng.
+function toggleSeq(st) {
+  const lane = S.lanes.find(l => l.id === laneOf(st)), LS = S.steps.filter(s => laneOf(s) === lane.id);
+  if (st.seq?.length > 1) { delete st.seq; delete st.seqN; LS.forEach(s => delete s.shift); replan(); return; }
+  const p = byId(st.part);
+  let sq = p ? seqCandidates(p) : { list: [] };
+  if (sq.list.length < 2) { alert(`Không thấy vật nào cùng loại với "${p?.name}" nằm cùng chỗ, cũng không có tray nào chồng bên dưới. Hãy Tách cụm con để mỗi sản phẩm / tray là một chi tiết.`); return; }
+  if (sq.G > 1) { const all = seqCandidates(p, true);
+    if (all.list.length > sq.list.length && confirm(`Bên dưới còn ${all.list.length / all.G - 1} tray cùng kiểu.\n\nOK: gắp hết ${all.list.length / all.G} tray (${all.list.length} vật), xong tray này tới tray dưới.\nHuỷ: chỉ gắp ${sq.list.length} vật của tray này.`)) sq = all; }
+  const cand = sq.list;
+  const i = LS.indexOf(st), pre = LS.slice(0, i).reverse().find(s => s.axis === ROBOT);
+  const near = pre?.pose ? LS.filter(s => s.axis === ROBOT && s.robot === pre.robot && s.pose && Math.hypot(s.pose[0] - pre.pose[0], s.pose[1] - pre.pose[1]) < 100) : [];
+  const mySig = new Set(LS.filter(s => s.axis === SIG).map(s => s.sig));
+  const other = id => S.steps.filter(s => laneOf(s) === id);
+  const both = [], once = [];
+  for (const w of LS.filter(s => s.axis === WSIG)) {
+    const from = [...new Set(S.steps.filter(s => s.axis === SIG && s.sig === w.sig && laneOf(s) !== lane.id).map(laneOf))];
+    if (from.some(id => other(id).some(s => s.axis === WSIG && mySig.has(s.sig)))) both.push(...from); else once.push(w);
+  }
+  const bothL = [...new Set(both)].map(id => S.lanes.find(l => l.id === id));
+  if (!confirm(`Lặp gắp ${cand.length} vật: ${cand.map(q => q.name).join(', ')}.\n\n`
+    + `• Luồng "${lane.name}" lặp ${cand.length} vòng.\n`
+    + `• Điểm robot dời theo vật: ${near.map(s => 'P' + s.p).join(', ') || '(không có)'}.\n`
+    + (once.length ? `• Chỉ chạy ở vòng 1: ${once.map(s => stepName(s)).join(', ')}.\n` : '')
+    + (bothL.length ? `• Luồng bắt tay với robot cũng lặp ${cand.length} vòng: ${bothL.map(l => l.name).join(', ')}.\n` : '')
+    + `\nĐổi lại được: ô "Luồng này lặp", nút ↔ ở điểm robot, ô "chạy ở vòng nào" cuối mỗi bước.`)) return;
+  st.seq = cand.map(q => q.id); st.seqN = sq.G; lane.cycles = cand.length;
+  near.forEach(s => s.shift = true); once.forEach(s => s.once = true); bothL.forEach(l => l.cycles = cand.length);
+  replan();
+}
+// Nút "＋" cuối mỗi dòng: chèn một bước mới ngay dưới bước at
+function insSel(at) {
+  const r = S.robot && byId(S.robot)?.tcp ? byId(S.robot) : robots()[0];
+  const mk = {
+    robot: () => { const q = Object.fromEntries(chainOf(r).map(x => [x.id, +x.value.toFixed(3)]));
+      return { axis: ROBOT, robot: r.id, q, pose: poseAtQ(r, q), p: nextP() }; },
+    wait: () => ({ axis: WAIT, time: 0.5 }),
+    grip: () => ({ axis: GRIP, part: (S.sel?.type === 'part' ? S.sel : parts()[0])?.id, tool: (r || axes()[axes().length - 1])?.id, time: 0.3 }),
+    rel: () => ({ axis: REL, part: (S.sel?.type === 'part' ? S.sel : parts()[0])?.id, time: 0.3 }),
+    sig: () => ({ axis: SIG, sig: sigNames()[0] || 'Tín hiệu 1' }),
+    wsig: () => ({ axis: WSIG, sig: sigNames()[0] || 'Tín hiệu 1' }),
+    axis: () => { const a = axes().find(x => !robots().some(rb => chainOf(rb).includes(x))) || axes()[0]; return { axis: a.id, target: +a.value.toFixed(3) }; } };
+  return el('select', { className: 'ins', title: 'Chèn bước mới ngay dưới bước này', onchange: e => {
+      const k = e.target.value; if (!k) return;
+      S.steps.splice(S.steps.indexOf(at) + 1, 0, { ...mk[k](), withPrev: false, name: '', lane: S.lane }); replan(); } },
+    el('option', { value: '', textContent: '＋' }),
+    r ? el('option', { value: 'robot', textContent: '🤖 Robot: vị trí đang jog' }) : null,
+    el('option', { value: 'wait', textContent: '⏱ Chờ' }),
+    el('option', { value: 'grip', textContent: '✊ Gắp vật' }),
+    el('option', { value: 'rel', textContent: '✋ Nhả vật' }),
+    el('option', { value: 'sig', textContent: '📤 Báo tín hiệu' }),
+    el('option', { value: 'wsig', textContent: '📥 Chờ tín hiệu' }),
+    axes().length ? el('option', { value: 'axis', textContent: '↔ Trục (vị trí đang jog)' }) : null);
+}
+// Ô "Đích" của bước robot: toạ độ tool lúc teach; ↻ ghi đè bằng vị trí đang jog; → đưa robot tới điểm này
+function robotCell(st) {
+  const r = byId(st.robot), f = v => (+v).toFixed(1);
+  const p = st.pose || (r ? poseAtQ(r, st.q) : null);
+  const joints = Object.entries(st.q || {}).map(([id, v]) => `${byId(id)?.name || '?'} = ${v}°`).join('\n');
+  return el('div', { className: 'rcell', title: 'Góc các khớp:\n' + joints },
+    el('div', { className: 'rpose', textContent: p ? `X ${f(p[0])}  Y ${f(p[1])}  Z ${f(p[2])}` : '—' }),
+    el('div', { className: 'rpose', textContent: p ? `RX ${f(p[3])}  RY ${f(p[4])}  RZ ${f(p[5])}` : '' }),
+    el('div', {},
+      el('button', { className: 'sm', textContent: '→', title: 'Đưa robot tới điểm này (jog)', onclick: () => {
+        for (const [id, v] of Object.entries(st.q)) { const x = byId(id); if (x) x.value = v; }
+        S.playing = false; updPlay(); applyValues(); axes().forEach(x => x.jogSet?.(x.value)); showHits(); } }),
+      el('button', { className: 'sm', textContent: '↻', title: 'Ghi đè điểm này bằng vị trí robot đang jog', onclick: () => {
+        if (!r || !confirm(`Ghi đè P${st.p} bằng vị trí robot hiện tại?`)) return;
+        st.q = Object.fromEntries(chainOf(r).map(x => [x.id, +x.value.toFixed(3)])); st.pose = poseAtQ(r, st.q); replan(); } }),
+      S.steps.some(s => laneOf(s) === laneOf(st) && s.axis === GRIP && s.seq?.length > 1) ? el('button', { className: 'sm' + (st.shift ? ' pri' : ''), textContent: '↔',
+        title: st.shift ? 'Điểm này dời theo vật đang lặp gắp (vòng k tới vật thứ k). Bấm để giữ cố định.' : 'Điểm cố định. Bấm để dời theo vật đang lặp gắp.',
+        onclick: () => { st.shift = !st.shift; replan(); } }) : null));
+}
+
+function renderGantt() {
+  const g = $('gantt'); g.innerHTML = '';
+  const P = S.plan, T = P?.total;
+  if (!T) { g.append(el('div', { className: 'muted', textContent: '—' })); return; }
+  (S.sweep || []).forEach(c => g.append(el('div', { className: 'gcol', title: `${c.a} ↔ ${c.b}`,
+    style: `left:${c.t0 / T * 100}%;width:${Math.max(0.4, (c.t1 - c.t0) / T * 100)}%` })));
+  const bar = r => el('div', { className: `gbar ${r.kind}${r.cyc % 2 ? ' cyc1' : ''}`,
+    title: `${S.lanes.length > 1 ? laneName(r.lane) + ' · ' : ''}${P.cycles > 1 ? 'vòng ' + (r.cyc + 1) + ' · ' : ''}${stepName(r.step)}: ${r.t0.toFixed(3)} → ${r.t1.toFixed(3)} s${r.kind === 'wsig' ? ` (đứng chờ ${(r.t1 - r.t0).toFixed(3)} s)` : ''}`,
+    style: `left:${r.t0 / T * 100}%;width:${Math.max(0.3, (r.t1 - r.t0) / T * 100)}%` });
+  if (S.lanes.length > 1 || P.cycles > 1)        // nhiều luồng: mỗi luồng một hàng, các bước nằm nối nhau trên hàng đó
+    S.lanes.forEach(l => g.append(el('div', { className: 'grow' }, el('span', { className: 'glab', textContent: l.name }),
+      ...P.rows.filter(r => r.lane === l.id).map(bar))));
+  else P.rows.forEach((r, i) => g.append(el('div', { className: 'grow' },
+    el('span', { className: 'glab', textContent: `${i + 1}. ${stepName(r.step)}` }), bar(r))));
+  g.append(el('div', { id: 'gcur', className: 'gcur' }));
+  updTime();
+}
+$('gantt').addEventListener('click', e => {
+  if (!S.plan?.total) return;
+  const r = $('gantt').getBoundingClientRect();
+  S.playing = false; updPlay();
+  setTime((e.clientX - r.left) / r.width * S.plan.total);
+});
+
+function renderReport() {
+  const r = $('report'); r.innerHTML = '';
+  const P = S.plan, N = P?.cycles || 1;
+  r.append(el('div', { className: 'tact' }, N > 1 ? `Tổng ${N} vòng: ` : 'Tact time: ', el('b', { textContent: P?.total ? P.total.toFixed(3) + ' s' : '—' }),
+    N > 1 && P?.total ? ` · trung bình ${(P.total / N).toFixed(3)} s/vòng` : ''));
+  if (P && S.lanes.length > 1) {
+    // từng luồng: thời gian chạy, thời gian đứng chờ tín hiệu
+    for (const l of S.lanes) {
+      const rs = P.rows.filter(x => x.lane === l.id); if (!rs.length) continue;
+      const w = rs.filter(x => x.kind === 'wsig').reduce((s, x) => s + x.t1 - x.t0, 0), e = P.laneEnd[l.id];
+      r.append(el('div', { className: 'muted' }, `${l.name}: xong lúc ${e.toFixed(3)} s · đứng chờ tín hiệu ${w.toFixed(3)} s (${e ? Math.round(w / e * 100) : 0}%)`));
+    }
+  }
+  (P?.warn || []).forEach(w => r.append(el('div', { className: 'gwarn', textContent: '⚠ ' + w })));
+  if (!S.sweep) r.append(el('div', { className: 'muted', textContent: 'Chưa quét va chạm cả chu trình. Bấm "Quét va chạm".' }));
+  else if (!S.sweep.length) r.append(el('div', { className: 'ok', textContent: '✔ Không có va chạm trong cả chu trình.' }));
+  else {
+    r.append(el('div', { className: 'bad', textContent: `⚠ ${S.sweep.length} lần va chạm (click để xem):` }));
+    S.sweep.forEach(c => r.append(el('div', { className: 'hit', onclick: () => { S.playing = false; updPlay(); setTime(c.t0); },
+      textContent: `${c.t0.toFixed(3)}–${c.t1.toFixed(3)} s · ${c.a} ↔ ${c.b} · bước: ${c.step}` })));
+  }
+  if (S.homeContacts.size) r.append(el('div', { className: 'muted', style: 'margin-top:6px',
+    textContent: `${S.homeContacts.size} cặp chi tiết chạm nhau sẵn ở home (lắp ghép, khớp nối) ${$('ignHome').checked ? 'được bỏ qua' : 'đang được tính'}.` }));
+}
+
+function del(n) {
+  for (const c of S.nodes) if (c.parent === n.id) c.parent = n.parent;
+  if (n.type === 'axis') { S.steps = S.steps.filter(s => s.axis !== n.id); n.outer.removeFromParent(); S.nodes = S.nodes.filter(x => x !== n); }
+  else removePart(n);
+  S.sel = null;
+  rebuild();
+}
+function clearAll() {
+  for (const n of S.nodes) { n.outer.removeFromParent(); n.mesh?.geometry.dispose(); }
+  S.nodes = []; S.steps = []; S.sel = null; S.msel.clear(); S.t = 0; S.playing = false; S.bsel.clear(); S.stepTrees = []; S.lanes = [{ id: 'main', name: 'Chính' }]; S.lane = 'main'; S.cycles = 1; S.projName = null; S.stepSel.clear(); updPlay();
+}
+// obj: cả máy (mặc định) hoặc một chi tiết (bấm đúp ở cây) - phóng tới, giữ hướng nhìn hiện tại khi phóng tới chi tiết
+function fit(obj = world) {
+  const b = new THREE.Box3().setFromObject(obj);
+  if (b.isEmpty()) return;
+  const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2 || 500;
+  const dir = obj === world ? new THREE.Vector3(1, -1.3, 0.9) : camera.position.clone().sub(controls.target);
+  controls.target.copy(c);
+  camera.position.copy(c).add(dir.normalize().multiplyScalar(Math.max(r, 50) * 2.6));
+  if (obj === world) { camera.near = r / 100; camera.far = r * 100; } else camera.near = Math.min(camera.near, Math.max(r, 50) / 100);
+  camera.updateProjectionMatrix();
+}
+
+// ---------- Nạp STL, lưu / mở dự án ----------
+const stlLoader = new STLLoader();
+const status = async txt => { $('hitInfo').textContent = txt; $('hitInfo').className = ''; await new Promise(r => setTimeout(r)); };
+function isBinaryStl(buf) {
+  if (buf.byteLength < 84) return false;
+  if (84 + 50 * new DataView(buf).getUint32(80, true) === buf.byteLength) return true;
+  return new TextDecoder().decode(new Uint8Array(buf, 0, 5)).toLowerCase() !== 'solid';
+}
+// Đọc STL chữ (ASCII), giữ ranh giới từng "solid" làm số khối của tam giác.
+// Đọc thẳng trên byte (không tạo chuỗi) để file vài trăm MB chỉ mất vài giây.
+async function parseAsciiStl(buf, onPct) {
+  const u8 = new Uint8Array(buf), N = u8.length;
+  const P10 = []; for (let e = -40; e <= 40; e++) P10[e + 40] = Math.pow(10, e);
+  let pos = new Float32Array(1 << 20), np = 0, tb = new Int32Array(1 << 18), nt = 0, body = 0, nBody = 0, vc = 0;
+  let i = 0;
+  const num = () => {                     // đọc một số thực bắt đầu từ i
+    while (u8[i] === 32 || u8[i] === 9) i++;
+    let neg = false, m = 0, dec = 0, frac = false, ex = 0, eneg = false;
+    if (u8[i] === 45) { neg = true; i++; } else if (u8[i] === 43) i++;
+    for (; i < N; i++) {
+      const c = u8[i];
+      if (c >= 48 && c <= 57) { m = m * 10 + (c - 48); if (frac) dec++; }
+      else if (c === 46) frac = true;
+      else break;
+    }
+    if (u8[i] === 101 || u8[i] === 69) {
+      i++;
+      if (u8[i] === 45) { eneg = true; i++; } else if (u8[i] === 43) i++;
+      for (; i < N && u8[i] >= 48 && u8[i] <= 57; i++) ex = ex * 10 + (u8[i] - 48);
+    }
+    const e = (eneg ? -ex : ex) - dec;
+    const v = m * (e >= -40 && e <= 40 ? P10[e + 40] : Math.pow(10, e));
+    return neg ? -v : v;
+  };
+  let nextReport = 1 << 25;
+  while (i < N) {
+    while (i < N && (u8[i] === 32 || u8[i] === 9 || u8[i] === 13 || u8[i] === 10)) i++;
+    const c = u8[i];
+    if (c === 118 && u8[i + 1] === 101) {          // "vertex"
+      i += 6;
+      if (np + 3 > pos.length) { const x = new Float32Array(pos.length * 2); x.set(pos); pos = x; }
+      pos[np++] = num(); pos[np++] = num(); pos[np++] = num();
+      if (++vc % 3 === 0) { if (nt >= tb.length) { const x = new Int32Array(tb.length * 2); x.set(tb); tb = x; } tb[nt++] = body; }
+    } else if (c === 115 && u8[i + 1] === 111) body = nBody++;   // "solid"
+    while (i < N && u8[i] !== 10) i++;             // sang dòng sau
+    if (i > nextReport) { nextReport += 1 << 25; await onPct(Math.round(100 * i / N)); }
+  }
+  return { pos: pos.slice(0, nt * 9), bodies: tb.slice(0, nt) };
+}
+// Đọc STEP, 3 bước:
+//  1. Một worker đọc cây lắp ráp (NAUO + phép đặt vị trí) và cắt mỗi chi tiết thành một file STEP nhỏ.
+//  2. Nhiều worker OpenCascade (occt-import-js, WASM) chia lưới các chi tiết song song, mỗi chi tiết chỉ một lần.
+//  3. Ghép: mỗi vị trí lắp (instance) thành một khối, toạ độ tổng, đơn vị mm.
+// Không nạp nguyên file vào OpenCascade vì bộ đọc WASM giới hạn 2 GB, file lớn sẽ ra hình rỗng.
+const OCCT = 'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/';
+const MESH_Q = { coarse: [0.01, 1.0], medium: [0.004, 0.6], fine: [0.002, 0.5] };   // [độ lệch dây cung / hộp bao chi tiết, góc (rad)]
+function stepWorker(OCCT) {
+  let occt = null;
+  const meshesToTris = ms => {             // các mesh OpenCascade -> mảng tam giác không chỉ số + màu RGB từng tam giác
+    let n = 0; for (const m of ms) n += m.index.array.length;
+    const out = new Float32Array(n * 3), col = new Uint8Array(n).fill(191); let k = 0, tk = 0, any = false;
+    const paint = (c, t0, t1) => { any = true; for (let t = t0; t <= t1; t++) { col[t * 3] = c[0] * 255; col[t * 3 + 1] = c[1] * 255; col[t * 3 + 2] = c[2] * 255; } };
+    for (const m of ms) {
+      const p = m.attributes.position.array, ix = m.index.array, nt = ix.length / 3;
+      for (let i = 0; i < ix.length; i++) { const v = ix[i] * 3; out[k++] = p[v]; out[k++] = p[v + 1]; out[k++] = p[v + 2]; }
+      if (m.color) paint(m.color, tk, tk + nt - 1);
+      for (const f of m.brep_faces || []) if (f.color) paint(f.color, tk + f.first, tk + Math.min(f.last, nt - 1));
+      tk += nt;
+    }
+    return { tris: out, cols: any ? col : null };
+  };
+  const WANT = new Set(['PRODUCT', 'PRODUCT_DEFINITION_FORMATION', 'PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIED_SOURCE', 'PRODUCT_DEFINITION',
+    'PRODUCT_DEFINITION_WITH_ASSOCIATED_DOCUMENTS', 'PRODUCT_DEFINITION_SHAPE', 'SHAPE_DEFINITION_REPRESENTATION', 'NEXT_ASSEMBLY_USAGE_OCCURRENCE',
+    'CONTEXT_DEPENDENT_SHAPE_REPRESENTATION', 'SHAPE_REPRESENTATION_RELATIONSHIP', 'REPRESENTATION_RELATIONSHIP', '(',
+    'STYLED_ITEM', 'OVER_RIDING_STYLED_ITEM', 'DRAUGHTING_MODEL', 'MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION']);
+  const GEOM = /ADVANCED_FACE|MANIFOLD_SOLID_BREP|BREP_WITH_VOIDS|SHELL_BASED_SURFACE_MODEL|FACETED_BREP|FACE_SURFACE|TESSELLATED/;
+
+  // Xuất STEP rút gọn: bỏ các NAUO (vị trí lắp) trong drop, rồi bỏ mọi thứ chỉ còn phục vụ chúng
+  // (chi tiết không còn được lắp ở đâu, hình học, màu, layer của chúng). Giữ nguyên phần còn lại của file.
+  const exportStep = (buf, dropIds) => {
+    const txt = new TextDecoder('latin1').decode(buf), N = txt.length;
+    const d0 = txt.indexOf('DATA;') + 5, dEnd = txt.lastIndexOf('ENDSEC');
+    // 1. quét thực thể và tham chiếu; direct = tham chiếu là thuộc tính trực tiếp, không nằm trong danh sách (...)
+    const ids = [], st = [], en = [], ty = [], rs = [0];
+    let cap = 1 << 22, rTo = new Int32Array(cap), rDir = new Uint8Array(cap), nr = 0;
+    for (let i = d0; i < dEnd;) {
+      const h = txt.indexOf('#', i); if (h < 0 || h >= dEnd) break;
+      let j = h + 1; while (txt.charCodeAt(j) >= 48 && txt.charCodeAt(j) <= 57) j++;
+      let k = j; while (txt.charCodeAt(k) <= 32) k++;
+      if (txt[k] !== '=') { i = j; continue; }
+      let t = k + 1; while (txt.charCodeAt(t) <= 32) t++;
+      const cx = txt[t] === '(', dd = cx ? 2 : 1;
+      let q = false, dep = 0, x = t;
+      for (; x < N; x++) {
+        const c = txt.charCodeAt(x);
+        if (c === 39) { q = !q; continue; }
+        if (q) continue;
+        if (c === 40) dep++; else if (c === 41) dep--;
+        else if (c === 59) break;
+        else if (c === 35) {
+          let y = x + 1, v = 0; while (txt.charCodeAt(y) >= 48 && txt.charCodeAt(y) <= 57) v = v * 10 + txt.charCodeAt(y++) - 48;
+          if (nr === cap) { cap *= 2; const a = new Int32Array(cap); a.set(rTo); rTo = a; const b = new Uint8Array(cap); b.set(rDir); rDir = b; }
+          rTo[nr] = v; rDir[nr++] = dep === dd ? 1 : 0; x = y - 1;
+        }
+      }
+      ids.push(+txt.slice(h + 1, j)); st.push(h); en.push(x + 1); rs.push(nr);
+      ty.push(cx ? '(' : txt.slice(t, txt.indexOf('(', t)).trim());
+      i = x + 1;
+    }
+    const n = ids.length; let maxId = 0; for (const v of ids) if (v > maxId) maxId = v;
+    const ix = new Int32Array(maxId + 1).fill(-1); ids.forEach((v, i) => ix[v] = i);
+    for (let r = 0; r < nr; r++) rTo[r] = rTo[r] <= maxId ? ix[rTo[r]] : -1;     // đổi id -> chỉ số
+    // tham chiếu ngược
+    const inC = new Int32Array(n + 1);
+    for (let r = 0; r < nr; r++) if (rTo[r] >= 0) inC[rTo[r] + 1]++;
+    for (let i = 0; i < n; i++) inC[i + 1] += inC[i];
+    const back = new Int32Array(inC[n]), backDir = new Uint8Array(inC[n]), fillp = inC.slice(0, n);
+    for (let i = 0; i < n; i++) for (let r = rs[i]; r < rs[i + 1]; r++) { const v = rTo[r]; if (v >= 0) { back[fillp[v]] = i; backDir[fillp[v]++] = rDir[r]; } }
+    const dRefs = i => { const o = []; for (let r = rs[i]; r < rs[i + 1]; r++) if (rDir[r] && rTo[r] >= 0) o.push(rTo[r]); return o; };
+    // 2. chi tiết còn sống: đi từ gốc qua các NAUO không bị bỏ
+    const isPD = i => ty[i] === 'PRODUCT_DEFINITION' || ty[i] === 'PRODUCT_DEFINITION_WITH_ASSOCIATED_DOCUMENTS';
+    const dead = new Uint8Array(n), drop = new Set(dropIds.map(v => v <= maxId ? ix[v] : -1));
+    const kidsOf = new Map(), isChild = new Set();
+    for (let i = 0; i < n; i++) if (ty[i] === 'NEXT_ASSEMBLY_USAGE_OCCURRENCE') {
+      const [a, b] = dRefs(i); isChild.add(b); let l = kidsOf.get(a); if (!l) kidsOf.set(a, l = []); l.push(i);
+    }
+    const livePD = new Uint8Array(n), stk = [];
+    for (let i = 0; i < n; i++) if (isPD(i) && !isChild.has(i)) { livePD[i] = 1; stk.push(i); }
+    while (stk.length) for (const nu of kidsOf.get(stk.pop()) || []) {
+      if (drop.has(nu)) continue;
+      const ch = dRefs(nu)[1]; if (!livePD[ch]) { livePD[ch] = 1; stk.push(ch); }
+    }
+    const D = [];
+    const kill = i => { if (i >= 0 && !dead[i]) { dead[i] = 1; D.push(i); } };
+    for (let i = 0; i < n; i++) {
+      if (isPD(i) && !livePD[i]) kill(i);
+      if (ty[i] === 'NEXT_ASSEMBLY_USAGE_OCCURRENCE' && (drop.has(i) || !livePD[dRefs(i)[0]])) kill(i);
+    }
+    // PDF / PRODUCT không còn PD sống nào dùng
+    const allDeadUsers = (i, f) => { let any = false; for (let p = inC[i]; p < inC[i + 1]; p++) if (f(back[p])) { any = true; if (!dead[back[p]]) return false; } return any; };
+    for (let i = 0; i < n; i++) if (/^PRODUCT_DEFINITION_FORMATION/.test(ty[i]) && allDeadUsers(i, isPD)) kill(i);
+    for (let i = 0; i < n; i++) if (ty[i] === 'PRODUCT' && allDeadUsers(i, u => /^PRODUCT_DEFINITION_FORMATION/.test(ty[u]))) kill(i);
+    // lan lên: thực thể trỏ trực tiếp tới thứ đã bỏ cũng bị bỏ
+    for (let k = 0; k < D.length; k++) { const x = D[k]; for (let p = inC[x]; p < inC[x + 1]; p++) if (backDir[p]) kill(back[p]); }
+    // 3. giữ lại: đi xuôi từ các thực thể gốc (không ai trỏ tới)
+    const keep = new Uint8Array(n), dg = new Uint8Array(n);
+    const close = (s, block) => {
+      const a = [s];
+      while (a.length) { const i = a.pop(); if (i < 0 || keep[i] || dead[i] || block[i]) continue; keep[i] = 1; for (let r = rs[i]; r < rs[i + 1]; r++) a.push(rTo[r]); }
+    };
+    const HOLD = /^(DRAUGHTING_MODEL|MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION|PRESENTATION_LAYER_ASSIGNMENT)$/;
+    const isRel = i => /REPRESENTATION_RELATIONSHIP/.test(ty[i] === '(' ? txt.slice(st[i], en[i]) : ty[i]);
+    const anchors = []; for (let i = 0; i < n; i++) if (inC[i] === inC[i + 1] && !dead[i]) anchors.push(i);
+    const rels = anchors.filter(isRel), holds = anchors.filter(i => HOLD.test(ty[i]));
+    for (const i of anchors) if (!HOLD.test(ty[i]) && !isRel(i)) close(i, dg);
+    for (let ch = true; ch;) { ch = false; for (const i of rels) if (!keep[i] && dRefs(i).some(v => keep[v])) { close(i, dg); ch = true; } }
+    // hình học chỉ còn thuộc về phần bị bỏ: chặn không cho màu / layer kéo nó lại
+    const a = [...D, ...rels.filter(i => !keep[i])];
+    while (a.length) { const i = a.pop(); if (i < 0 || dg[i] || keep[i]) continue; dg[i] = 1; for (let r = rs[i]; r < rs[i + 1]; r++) a.push(rTo[r]); }
+    for (const i of holds) close(i, dg);
+    // 4. thực thể còn thuộc tính trực tiếp trỏ tới thứ đã bỏ thì bỏ nốt; tham chiếu trong danh sách thì xoá khỏi danh sách
+    const drp = [];
+    const unkeep = i => { if (keep[i]) { keep[i] = 0; drp.push(i); } };
+    for (let i = 0; i < n; i++) if (keep[i]) for (let r = rs[i]; r < rs[i + 1]; r++) if (rDir[r] && (rTo[r] < 0 || !keep[rTo[r]])) { unkeep(i); break; }
+    for (let k = 0; k < drp.length; k++) { const x = drp[k]; for (let p = inC[x]; p < inC[x + 1]; p++) if (backDir[p]) unkeep(back[p]); }
+    // 5. ghi file
+    const strip = i => {                    // xoá "#id" không còn giữ khỏi danh sách, kèm dấu phẩy
+      const s = txt.slice(st[i], en[i]); let out = '', last = 0, q = false;
+      for (let x = s.indexOf('=') + 1; x < s.length; x++) {
+        const c = s.charCodeAt(x);
+        if (c === 39) { q = !q; continue; }
+        if (q || c !== 35) continue;
+        let y = x + 1, v = 0; while (s.charCodeAt(y) >= 48 && s.charCodeAt(y) <= 57) v = v * 10 + s.charCodeAt(y++) - 48;
+        const t = v <= maxId ? ix[v] : -1;
+        if (t >= 0 && keep[t]) { x = y - 1; continue; }
+        let a0 = x, b0 = y, p = a0 - 1; while (s.charCodeAt(p) <= 32) p--;
+        if (s[p] === ',') a0 = p; else { let z = b0; while (s.charCodeAt(z) <= 32) z++; if (s[z] === ',') b0 = z + 1; }
+        out += s.slice(last, a0); last = b0; x = y - 1;
+      }
+      return last ? out + s.slice(last) : s;
+    };
+    const parts = [txt.slice(0, d0)]; let nOut = 0;
+    for (let i = 0; i < n; i++) if (keep[i]) {
+      let bad = false; for (let r = rs[i]; r < rs[i + 1]; r++) if (rTo[r] < 0 || !keep[rTo[r]]) { bad = true; break; }
+      parts.push('\n' + (bad ? strip(i) : txt.slice(st[i], en[i]))); nOut++;
+    }
+    parts.push('\n' + txt.slice(dEnd));
+    const s = parts.join(''), bytes = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i) & 255;
+    let nauo = 0; for (let i = 0; i < n; i++) if (ty[i] === 'NEXT_ASSEMBLY_USAGE_OCCURRENCE' && !keep[i]) nauo++;
+    let pdOut = 0; for (let i = 0; i < n; i++) if (isPD(i) && !keep[i]) pdOut++;
+    return { bytes, nIn: n, nOut, nauo, pdOut };
+  };
+
+  onmessage = async e => {
+    const d = e.data;
+    try {
+      if (d.type === 'export') { const r = exportStep(d.buf, d.drop); postMessage(r, [r.bytes.buffer]); return; }
+      if (d.type === 'tess') {               // chia lưới một chi tiết
+        if (!occt) { importScripts(OCCT + 'occt-import-js.js'); occt = await occtimportjs({ locateFile: f => OCCT + f }); }
+        const t0 = Date.now(), r = occt.ReadStepFile(d.bytes, d.prm);
+        const g = r.success && r.meshes.length ? meshesToTris(r.meshes) : null;
+        const tris = g && g.tris.length ? g.tris : null, cols = tris ? g.cols : null;
+        postMessage({ pd: d.pd, tris, cols, ms: Date.now() - t0, kb: d.bytes.length >> 10 }, tris ? [tris.buffer, ...(cols ? [cols.buffer] : [])] : []);
+        return;
+      }
+      // ----- đọc cấu trúc -----
+      const txt = new TextDecoder('latin1').decode(d.buf);
+      const d0 = txt.indexOf('DATA;'), header = txt.slice(0, d0 + 5), N = txt.length;
+      const S0 = new Map(), E0 = new Map(), byType = new Map();
+      for (let i = d0 + 5; i < N;) {                        // quét từng câu lệnh "#id=...;"
+        const h = txt.indexOf('#', i); if (h < 0) break;
+        let j = h + 1; while (txt.charCodeAt(j) >= 48 && txt.charCodeAt(j) <= 57) j++;
+        let k = j; while (txt.charCodeAt(k) <= 32) k++;
+        if (txt[k] !== '=') { i = j; continue; }
+        const id = +txt.slice(h + 1, j);
+        let q = false, x = k + 1;
+        for (; x < N; x++) { const c = txt.charCodeAt(x); if (c === 39) q = !q; else if (c === 59 && !q) break; }
+        S0.set(id, h); E0.set(id, x + 1);
+        let t = k + 1; while (txt.charCodeAt(t) <= 32) t++;
+        const type = txt[t] === '(' ? '(' : txt.slice(t, txt.indexOf('(', t)).trim();
+        if (WANT.has(type)) { let a = byType.get(type); if (!a) byType.set(type, a = []); a.push(id); }
+        i = x + 1;
+      }
+      const ent = id => txt.slice(S0.get(id), E0.get(id)).replace(/[\r\n]/g, '');
+      const body = id => { const s = ent(id); return s.slice(s.indexOf('=') + 1); };
+      const refs = s => { const r = [], re = /#(\d+)/g; let m; while ((m = re.exec(s))) r.push(+m[1]); return r; };
+      const strs = s => { const r = [], re = /'((?:[^']|'')*)'/g; let m; while ((m = re.exec(s))) r.push(m[1].replace(/''/g, "'")); return r; };
+      const list = t => byType.get(t) || [];
+      const push = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(v); };
+      const unit = /SI_UNIT\(\s*\.MILLI\.\s*,\s*\.METRE\.\s*\)/.test(txt) ? 1 : /CONVERSION_BASED_UNIT\(\s*'INCH'/i.test(txt) ? 25.4
+        : /SI_UNIT\(\s*\.CENTI\.\s*,\s*\.METRE\.\s*\)/.test(txt) ? 10 : /SI_UNIT\(\s*\$\s*,\s*\.METRE\.\s*\)/.test(txt) ? 1000 : 1;
+
+      const prodName = new Map(), pdfProd = new Map(), pdName = new Map(), pdsOf = new Map(), sdrOfPd = new Map(), repsOfPd = new Map();
+      for (const id of list('PRODUCT')) { const s = strs(body(id)); prodName.set(id, s[1] || s[0] || ''); }
+      for (const t of ['PRODUCT_DEFINITION_FORMATION', 'PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIED_SOURCE']) for (const id of list(t)) pdfProd.set(id, refs(body(id))[0]);
+      for (const t of ['PRODUCT_DEFINITION', 'PRODUCT_DEFINITION_WITH_ASSOCIATED_DOCUMENTS']) for (const id of list(t)) pdName.set(id, prodName.get(pdfProd.get(refs(body(id))[0])) || '');
+      if (!pdName.size) throw new Error('file không có PRODUCT_DEFINITION');
+      for (const id of list('PRODUCT_DEFINITION_SHAPE')) pdsOf.set(id, refs(body(id))[0]);
+      for (const id of list('SHAPE_DEFINITION_REPRESENTATION')) {
+        const [pds, rep] = refs(body(id)), pd = pdsOf.get(pds);
+        if (pdName.has(pd)) { push(sdrOfPd, pd, id); push(repsOfPd, pd, rep); }
+      }
+      const kids = new Map(), nauoChild = new Map(), isChild = new Set(), nauoT = new Map(), cdsrRR = new Set();
+      for (const id of list('NEXT_ASSEMBLY_USAGE_OCCURRENCE')) { const [a, b] = refs(body(id)); push(kids, a, id); nauoChild.set(id, b); isChild.add(b); }
+      const RR = /REPRESENTATION_RELATIONSHIP\s*\(\s*'(?:[^']|'')*'\s*,\s*'(?:[^']|'')*'\s*,\s*#(\d+)\s*,\s*#(\d+)/;
+      for (const id of list('CONTEXT_DEPENDENT_SHAPE_REPRESENTATION')) {
+        const [rr, pds] = refs(body(id)); cdsrRR.add(rr);
+        const s = body(rr), m1 = RR.exec(s), m2 = /WITH_TRANSFORMATION\s*\(\s*#(\d+)/.exec(s);
+        if (!m1 || !m2) continue;
+        const [a1, a2] = refs(body(+m2[1]));
+        nauoT.set(pdsOf.get(pds), { r1: +m1[1], a1, a2 });
+      }
+      // màu: STYLED_ITEM (màu cả solid) và OVER_RIDING_STYLED_ITEM (màu từng mặt), tra theo phần tử hình học được tô
+      const stylesOf = new Map(), isStyle = new Set(), dmCtx = new Map(); let maxId = 0;
+      for (const id of S0.keys()) if (id > maxId) maxId = id;
+      for (const id of list('STYLED_ITEM')) { const r = refs(body(id)); push(stylesOf, r[r.length - 1], id); isStyle.add(id); }
+      for (const id of list('OVER_RIDING_STYLED_ITEM')) { const r = refs(body(id)); push(stylesOf, r[r.length - 2], id); isStyle.add(id); }
+      for (const t of ['DRAUGHTING_MODEL', 'MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION']) for (const id of list(t)) { const r = refs(body(id)); for (const s of r.slice(0, -1)) dmCtx.set(s, r[r.length - 1]); }
+      // quan hệ giữa các representation trong cùng một chi tiết (không phải phép đặt lắp ráp): cần kéo theo khi cắt file
+      const rrOfRep = new Map();
+      for (const t of ['SHAPE_REPRESENTATION_RELATIONSHIP', 'REPRESENTATION_RELATIONSHIP', '(']) for (const id of list(t)) {
+        if (cdsrRR.has(id)) continue;
+        const m1 = RR.exec(body(id));
+        if (m1) { push(rrOfRep, +m1[1], id); push(rrOfRep, +m1[2], id); }
+      }
+      // ma trận 3x4 [r00 r01 r02 tx, r10 r11 r12 ty, r20 r21 r22 tz]
+      const vec = id => { const m = /\(([^()]*)\)\s*\)\s*;?\s*$/.exec(body(id)); return m ? m[1].split(',').map(parseFloat) : [0, 0, 0]; };
+      const place = id => {
+        const m = /\(\s*'(?:[^']|'')*'\s*,\s*(#\d+|\$)\s*,\s*(#\d+|\$)\s*,\s*(#\d+|\$)/.exec(body(id));
+        const o = m && m[1] !== '$' ? vec(+m[1].slice(1)) : [0, 0, 0];
+        let z = m && m[2] !== '$' ? vec(+m[2].slice(1)) : [0, 0, 1], x = m && m[3] !== '$' ? vec(+m[3].slice(1)) : [1, 0, 0];
+        const nz = Math.hypot(...z); z = z.map(v => v / nz);
+        const dt = x[0] * z[0] + x[1] * z[1] + x[2] * z[2]; x = x.map((v, i) => v - dt * z[i]); const nx = Math.hypot(...x); x = x.map(v => v / nx);
+        const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+        return [x[0], y[0], z[0], o[0] * unit, x[1], y[1], z[1], o[1] * unit, x[2], y[2], z[2], o[2] * unit];
+      };
+      const mul = (A, B) => { const C = new Array(12); for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) C[r * 4 + c] = A[r * 4] * B[c] + A[r * 4 + 1] * B[4 + c] + A[r * 4 + 2] * B[8 + c] + (c === 3 ? A[r * 4 + 3] : 0); return C; };
+      const inv = A => { const R = [A[0], A[4], A[8], A[1], A[5], A[9], A[2], A[6], A[10]], t = [A[3], A[7], A[11]];
+        return [R[0], R[1], R[2], -(R[0] * t[0] + R[1] * t[1] + R[2] * t[2]), R[3], R[4], R[5], -(R[3] * t[0] + R[4] * t[1] + R[5] * t[2]), R[6], R[7], R[8], -(R[6] * t[0] + R[7] * t[1] + R[8] * t[2])]; };
+      const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+      const tOf = (nu, child) => {             // phép đặt chi tiết con trong hệ toạ độ chi tiết cha
+        const t = nauoT.get(nu); if (!t) return I;
+        const childIs1 = (repsOfPd.get(child) || []).includes(t.r1);
+        return childIs1 ? mul(place(t.a2), inv(place(t.a1))) : mul(place(t.a1), inv(place(t.a2)));
+      };
+      // cắt một chi tiết: các thực thể mà SDR của nó trỏ tới (kèm quan hệ representation nội bộ) -> file STEP nhỏ
+      const enc = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
+      const jobs = new Map();                 // pd -> bytes, chỉ chi tiết có hình học
+      const hasGeo = pd => {
+        if (jobs.has(pd)) return !!jobs.get(pd);
+        let bytes = null;
+        const roots = sdrOfPd.get(pd);
+        if (roots) {
+          const keep = new Set(), st = [...roots];
+          while (st.length) {
+            const id = st.pop(); if (keep.has(id) || !S0.has(id)) continue;
+            keep.add(id);
+            for (const r of refs(body(id))) if (!keep.has(r)) st.push(r);
+            for (const r of rrOfRep.get(id) || []) if (!keep.has(r)) st.push(r);
+          }
+          // kéo theo màu của các phần tử hình học trong chi tiết, gom vào một DRAUGHTING_MODEL mới để OpenCascade đọc được
+          const sis = []; for (const id of keep) for (const s of stylesOf.get(id) || []) sis.push(s);
+          const ctx = sis.map(s => dmCtx.get(s)).find(Boolean);
+          if (sis.length && ctx) {
+            const st2 = [...sis, ctx];
+            while (st2.length) { const id = st2.pop(); if (keep.has(id) || !S0.has(id)) continue; keep.add(id); for (const r of refs(body(id))) if (!keep.has(r)) st2.push(r); }
+          }
+          const all = [...keep].sort((a, b) => a - b);
+          let data = all.map(ent).join('\n');
+          const sty = all.filter(id => isStyle.has(id));
+          if (sty.length && ctx) data += '\n#' + (maxId + 1) + '=DRAUGHTING_MODEL(\'\',(' + sty.map(i => '#' + i).join(',') + '),#' + ctx + ');';
+          if (GEOM.test(data)) bytes = enc(header + '\n' + data + '\nENDSEC;\nEND-ISO-10303-21;\n');
+        }
+        jobs.set(pd, bytes);
+        return !!bytes;
+      };
+      const pds = [], mats = [];
+      const walk = (pd, M, name, depth, nu0) => {      // u: id NAUO của vị trí lắp này, dùng khi xuất STEP rút gọn
+        const node = { n: name, m: [], c: [], u: nu0 };
+        if (hasGeo(pd)) { node.m.push(pds.length); pds.push(pd); mats.push(M); }
+        if (depth < 64) for (const nu of kids.get(pd) || []) { const ch = nauoChild.get(nu); node.c.push(walk(ch, mul(M, tOf(nu, ch)), pdName.get(ch) || '', depth + 1, nu)); }
+        return node;
+      };
+      const roots = [...pdName.keys()].filter(pd => !isChild.has(pd));
+      const tree = { n: '', m: [], c: roots.map(pd => walk(pd, I, pdName.get(pd), 0)) };
+      const jl = [...jobs].filter(([, b]) => b).map(([pd, bytes]) => ({ pd, bytes }));
+      const M = new Float64Array(mats.length * 12); mats.forEach((m, i) => M.set(m, i * 12));
+      postMessage({ jobs: jl, pds: Int32Array.from(pds), mats: M, tree }, [...jl.map(j => j.bytes.buffer), M.buffer]);
+    } catch (err) { postMessage({ error: String(err && err.message || err) }); }
+  };
+}
+const OCCT_WORKER = `(${stepWorker.toString()})(${JSON.stringify(OCCT)});`;
+async function readStep(buf, prm, onMsg) {
+  const url = URL.createObjectURL(new Blob([OCCT_WORKER], { type: 'text/javascript' }));
+  const ws = [];
+  const spawn = () => { const w = new Worker(url); ws.push(w); return w; };
+  const netErr = e => new Error(e.message || 'không tải được bộ đọc STEP (cần mạng tới cdn.jsdelivr.net)');
+  const T = [performance.now()];
+  try {
+    // 1. cấu trúc
+    onMsg('Đang đọc cây lắp ráp…');
+    const st = await new Promise((ok, fail) => {
+      const w = spawn();
+      w.onmessage = e => { w.terminate(); e.data.error ? fail(new Error(e.data.error)) : ok(e.data); };
+      w.onerror = e => fail(netErr(e));
+      w.postMessage({ type: 'struct', buf }, [buf]);
+    });
+    T.push(performance.now());
+    // 2. chia lưới song song, chi tiết lớn làm trước để các luồng xong gần cùng lúc
+    const jobs = st.jobs.sort((a, b) => b.bytes.length - a.bytes.length);
+    const W = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1, jobs.length));
+    const geo = new Map(), geoCol = new Map(), prof = []; let next = 0, done = 0;
+    onMsg(`Đang chia lưới ${jobs.length} chi tiết (${W} luồng)…`);
+    await Promise.all(Array.from({ length: W }, () => new Promise((ok, fail) => {
+      const w = spawn();
+      const send = () => {
+        if (next >= jobs.length) { w.terminate(); ok(); return; }
+        const j = jobs[next++];
+        w.postMessage({ type: 'tess', pd: j.pd, bytes: j.bytes, prm }, [j.bytes.buffer]);
+      };
+      w.onmessage = e => {
+        if (e.data.error) { fail(new Error(e.data.error)); return; }
+        if (e.data.tris) geo.set(e.data.pd, e.data.tris);
+        if (e.data.cols) geoCol.set(e.data.pd, e.data.cols);
+        prof.push([e.data.ms, e.data.kb, e.data.tris ? e.data.tris.length / 9 : 0]);
+        if (++done % 25 === 0) onMsg(`Đang chia lưới ${done} / ${jobs.length} chi tiết (${W} luồng)…`);
+        send();
+      };
+      w.onerror = e => fail(netErr(e));
+      send();
+    })));
+    T.push(performance.now());
+    prof.sort((a, b) => b[0] - a[0]);
+    console.log('STEP: tổng thời gian OpenCascade ' + (prof.reduce((s, x) => s + x[0], 0) / 1000).toFixed(1) + ' s; chậm nhất [ms, KB, tam giác]: ' + JSON.stringify(prof.slice(0, 8)));
+    // 3. ghép các vị trí lắp
+    const keep = new Int32Array(st.pds.length).fill(-1); let nv = 0, nk = 0;
+    st.pds.forEach((pd, i) => { const g = geo.get(pd); if (g) { keep[i] = nk++; nv += g.length; } });
+    const pos = new Float32Array(nv), tb = new Int32Array(nv / 9), cols = geoCol.size ? new Uint8Array(nv / 3).fill(191) : null;
+    let k = 0;
+    st.pds.forEach((pd, i) => {
+      if (keep[i] < 0) return;
+      const g = geo.get(pd), M = st.mats.subarray(i * 12, i * 12 + 12), t0 = k / 9;
+      for (let a = 0; a < g.length; a += 3) {
+        const x = g[a], y = g[a + 1], z = g[a + 2];
+        pos[k++] = M[0] * x + M[1] * y + M[2] * z + M[3]; pos[k++] = M[4] * x + M[5] * y + M[6] * z + M[7]; pos[k++] = M[8] * x + M[9] * y + M[10] * z + M[11];
+      }
+      tb.fill(keep[i], t0, k / 9);
+      const gc = geoCol.get(pd); if (cols && gc) cols.set(gc, t0 * 3);
+    });
+    T.push(performance.now());
+    console.log(`STEP: cấu trúc ${((T[1] - T[0]) / 1000).toFixed(1)} s, chia lưới ${((T[2] - T[1]) / 1000).toFixed(1)} s (${jobs.length} chi tiết, ${W} luồng), ghép ${((T[3] - T[2]) / 1000).toFixed(1)} s, ${tb.length} tam giác`);
+    return { pos, tb, cols, nm: nk, tree: st.tree, keep };
+  } finally { ws.forEach(w => w.terminate()); URL.revokeObjectURL(url); }
+}
+// Tên trong STEP mã hoá kiểu ISO 10303-21: \X2\hhhh\X0\ (UTF-16), \S\c (Latin-1 + 128)
+function decodeStepName(s) {
+  return s.replace(/\\X2\\([0-9A-F]+)\\X0\\/gi, (_, h) => String.fromCharCode(...h.match(/.{4}/g).map(x => parseInt(x, 16))))
+          .replace(/\\S\\(.)/g, (_, c) => String.fromCharCode(c.charCodeAt(0) + 128));
+}
+// Bộ nhớ đệm (IndexedDB của trình duyệt): lưới đã chia của 3 file STEP mở gần nhất. Khoá gồm tên, cỡ, ngày sửa file và độ mịn,
+// nên file sửa lại hoặc đổi độ mịn thì tự đọc lại từ đầu.
+const STEP_CACHE_MAX = 3;
+const idb = () => new Promise((ok, fail) => {
+  const r = indexedDB.open('mo-phong-step', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('mesh');
+  r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error);
+});
+async function cacheGet(key) {
+  try {
+    const db = await idb();
+    return await new Promise(ok => { const q = db.transaction('mesh').objectStore('mesh').get(key); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); });
+  } catch { return null; }
+}
+async function cachePut(key, val) {         // chép dữ liệu ngay lúc gọi put(), nên được sửa val sau khi hàm trả về
+  try {
+    const db = await idb(), tx = db.transaction('mesh', 'readwrite'), st = tx.objectStore('mesh');
+    let keys = JSON.parse(localStorage.getItem('stepCacheKeys') || '[]').filter(k => k !== key);
+    keys.push(key);
+    while (keys.length > STEP_CACHE_MAX) st.delete(keys.shift());
+    st.put(val, key);
+    localStorage.setItem('stepCacheKeys', JSON.stringify(keys));
+  } catch (e) { console.warn('Không lưu được bộ nhớ đệm STEP:', e); }
+}
+async function importStep(file) {
+  const q = $('meshQ').value;
+  const key = ['v3', file.name, file.size, file.lastModified, q].join('|');   // v2: có màu CAD, v3: cây có id NAUO; đổi khi cách đọc STEP thay đổi
+  let d = await cacheGet(key);
+  if (d) await status(`Đang mở ${file.name} từ bộ nhớ đệm (đã chia lưới lần trước)…`);
+  else {
+    await status(`Đang đọc ${file.name} (tải bộ đọc STEP lần đầu cần mạng)…`);
+    const [lin, ang] = MESH_Q[q] || MESH_Q.medium;
+    const prm = { linearUnit: 'millimeter', linearDeflectionType: 'bounding_box_ratio', linearDeflection: lin, angularDeflection: ang };
+    d = await readStep(await file.arrayBuffer(), prm, m => status(`${file.name}: ${m}`));
+    await cachePut(key, d);
+  }
+  const base = S.bodyUid; S.bodyUid += d.nm;
+  for (let i = 0; i < d.tb.length; i++) d.tb[i] += base;
+  // Đổi số vị trí lắp thành id khối, bỏ nút rỗng, gộp nút chỉ có một con cùng tên
+  const conv = n => {
+    const c = n.c.map(conv).filter(Boolean);
+    const nd = { n: decodeStepName(n.n), b: n.m.map(i => d.keep[i]).filter(i => i >= 0).map(i => i + base), c, u: n.u ? [n.u] : [] };
+    if (!nd.b.length && !c.length) return null;
+    if (!nd.b.length && c.length === 1 && c[0].n === nd.n) { c[0].u = [...nd.u, ...c[0].u]; return c[0]; }
+    return nd;
+  };
+  const name = file.name.replace(/\.(stp|step)$/i, '');
+  const root = conv(d.tree) || { n: name, b: [], c: [] };
+  root.n = name; root.f = file.name; root.sz = file.size;      // để khi xuất STEP rút gọn biết file gốc nào
+  await status(`Đang dựng cây va chạm ${file.name}…`);
+  const t0 = performance.now();
+  addPart(name, makeGeom(d.pos, d.cols), { bodies: d.tb, cols: d.cols });
+  console.log(`STEP: dựng cây va chạm ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  S.stepTrees.push(root);
+}
+async function importFiles(files) {
+  const f = parseFloat($('unit').value);
+  let added = 0;
+  for (const file of files) {
+    if (/\.json$/i.test(file.name)) { await loadProject(file); return; }
+    if (/\.(stp|step)$/i.test(file.name)) {
+      try { await importStep(file); added++; } catch (e) { alert('Không đọc được ' + file.name + ': ' + e.message); }
+      continue;
+    }
+    if (!/\.stl$/i.test(file.name)) continue;
+    try {
+      await status(`Đang đọc ${file.name}…`);
+      const buf = await file.arrayBuffer();
+      let pos, bodies;
+      if (isBinaryStl(buf)) pos = stlLoader.parse(buf).attributes.position.array;
+      else ({ pos, bodies } = await parseAsciiStl(buf, pct => status(`Đang đọc ${file.name}: ${pct}%`)));
+      if (f !== 1) for (let i = 0; i < pos.length; i++) pos[i] *= f;
+      bodies = bodies || new Int32Array(pos.length / 9);
+      const base = S.bodyUid; let mx = 0;
+      for (let i = 0; i < bodies.length; i++) { bodies[i] += base; if (bodies[i] > mx) mx = bodies[i]; }
+      S.bodyUid = mx + 1;
+      await status(`Đang dựng cây va chạm ${file.name}…`);
+      addPart(file.name.replace(/\.stl$/i, ''), makeGeom(pos), { bodies });
+      added++;
+    } catch (e) { alert('Không đọc được ' + file.name + ': ' + e.message); }
+  }
+  if (added) { rebuild(); fit(); }
+}
+function toB64(a) {
+  const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function fromB64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
+async function saveProject() {
+  // Tên đề xuất: tên đã lưu lần trước, nếu chưa có thì lấy tên máy (cụm gốc của cây STEP)
+  const tr = S.stepTrees?.[0], mach = tr ? (tr.c?.length === 1 ? tr.c[0].n : tr.n) : '';
+  let name = prompt('Tên file dự án (lưu vào thư mục Tải xuống / Downloads):', S.projName || mach || 'du-an-mo-phong');
+  if (name === null) return;
+  name = name.trim().replace(/\.json$/i, '').replace(/[\\/:*?"<>|]+/g, '_') || 'du-an-mo-phong';
+  S.projName = name;
+  await status('Đang lưu…');
+  const nodes = S.nodes.map(n => n.type === 'part'
+    ? { id: n.id, type: 'part', name: n.name, parent: n.parent, pos: n.pos, rot: n.rot, color: n.color, faded: n.faded, hidden: n.hidden, noRide: n.noRide || undefined, rideOn: n.rideOn || undefined,
+        tri: toB64(n.mesh.geometry.attributes.position.array), bodies: toB64(n.triBody), cols: n.triCol ? toB64(n.triCol) : undefined, cad: n.cad }
+    : { id: n.id, type: 'axis', name: n.name, parent: n.parent, kind: n.kind, pivot: n.pivot, dir: n.dir, min: n.min, max: n.max, speed: n.speed, accel: n.accel, tcp: n.tcp });
+  const blob = new Blob([JSON.stringify({ app: 'mo-phong-stl', version: 2, name: S.projName, nodes, steps: S.steps, lanes: S.lanes, cycles: S.cycles, ride: S.ride, stepTrees: S.stepTrees })], { type: 'application/json' });
+  S.nodes.forEach(snap);                       // giá trị đã lưu thành giá trị ban đầu mới
+  showHits();
+  const a = el('a', { href: URL.createObjectURL(blob), download: S.projName + '.json' });
+  a.click(); URL.revokeObjectURL(a.href);
+}
+async function loadProject(file) {
+  try {
+    const d = JSON.parse(await file.text());
+    if (d.app !== 'mo-phong-stl') throw new Error('không phải file dự án của phần mềm này');
+    await status('Đang mở dự án…');
+    clearAll();
+    for (const o of d.nodes) {
+      if (o.type !== 'part') { addAxis(o); continue; }
+      if (o.tri) { const cols = o.cols ? new Uint8Array(fromB64(o.cols)) : null;
+        addPart(o.name, makeGeom(new Float32Array(fromB64(o.tri)), cols), { ...o, bodies: new Int32Array(fromB64(o.bodies)), cols }); }
+      else addPart(o.name, stlLoader.parse(fromB64(o.stl)), { ...o, bodies: null });   // file bản 1
+    }
+    uid = Math.max(0, ...S.nodes.map(n => parseInt(n.id.slice(1)) || 0)) + 1;
+    S.bodyUid = 1 + Math.max(0, ...parts().map(p => p.triBody.reduce((a, b) => a > b ? a : b, 0)));
+    S.steps = d.steps || []; S.lanes = d.lanes?.length ? d.lanes : [{ id: 'main', name: 'Chính' }]; S.lane = S.lanes[0].id; S.cycles = d.cycles || 1; S.ride = d.ride !== false; S.stepSel.clear();
+    S.stepTrees = d.stepTrees || []; S.projName = d.name || null;
+    rebuild(); fit();
+  } catch (e) { alert('Không mở được dự án: ' + e.message); }
+}
+
+// ---------- Máy mẫu: gantry X/Z + robot 3 khớp ----------
+function sample() {
+  clearAll();
+  const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+  const cyl = (r, h) => new THREE.CylinderGeometry(r, r, h, 32).rotateX(Math.PI / 2);
+  addPart('Bàn máy', box(1400, 800, 50), { pos: [0, 0, -25], color: '#64748b' });
+  const X = addAxis({ name: 'X Gantry', kind: 'linear', dir: [1, 0, 0], pivot: [0, 0, 0], min: -400, max: 400, speed: 500, accel: 2000 });
+  addPart('Dầm gantry', box(100, 700, 80), { pos: [-300, 0, 450], parent: X.id, color: '#3b82f6' });
+  const Z = addAxis({ name: 'Z Gantry', parent: X.id, kind: 'linear', dir: [0, 0, 1], pivot: [-300, 0, 450], min: -150, max: 0, speed: 300, accel: 1500 });
+  addPart('Đầu Z', box(60, 60, 300), { pos: [-300, 0, 300], parent: Z.id, color: '#93c5fd' });
+  addPart('Đế robot', cyl(90, 150), { pos: [300, 0, 75], color: '#d97706' });
+  const J1 = addAxis({ name: 'Robot J1', kind: 'rotary', dir: [0, 0, 1], pivot: [300, 0, 150], min: -170, max: 170, speed: 180, accel: 720 });
+  addPart('Thân J1', cyl(70, 100), { pos: [300, 0, 200], parent: J1.id, color: '#fbbf24' });
+  const J2 = addAxis({ name: 'Robot J2', parent: J1.id, kind: 'rotary', dir: [0, 1, 0], pivot: [300, 0, 250], min: -90, max: 90, speed: 180, accel: 720 });
+  addPart('Tay 1', box(60, 60, 350), { pos: [300, 0, 425], parent: J2.id, color: '#fb923c' });
+  const J3 = addAxis({ name: 'Robot J3', parent: J2.id, kind: 'rotary', dir: [0, 1, 0], pivot: [300, 0, 600], min: -120, max: 120, speed: 220, accel: 900 });
+  addPart('Tay 2', box(300, 50, 50), { pos: [150, 0, 600], parent: J3.id, color: '#fdba74' });
+  addPart('Tool', box(40, 40, 120), { pos: [0, 0, 540], parent: J3.id, color: '#f87171' });
+  S.steps = [
+    { axis: Z.id, target: -120, withPrev: false, name: 'Z xuống lấy hàng' },
+    { axis: WAIT, time: 0.5, withPrev: false, name: 'Hút chân không' },
+    { axis: Z.id, target: 0, withPrev: false, name: 'Z lên' },
+    { axis: X.id, target: 250, withPrev: false, name: 'X sang giao hàng' },
+    { axis: J1.id, target: 90, withPrev: false, name: 'Robot quay J1' },
+    { axis: J2.id, target: 30, withPrev: true, name: 'Robot J2' },
+    { axis: X.id, target: 0, withPrev: false, name: 'X về' },
+  ];
+  rebuild(); fit();
+}
+
+// ---------- Sự kiện ----------
+$('fileStl').onchange = e => { importFiles(e.target.files); e.target.value = ''; };
+$('fileJson').onchange = e => { if (e.target.files[0]) loadProject(e.target.files[0]); e.target.value = ''; };
+view.addEventListener('dragover', e => e.preventDefault());
+view.addEventListener('drop', e => { e.preventDefault(); importFiles(e.dataTransfer.files); });
+const newAxis = (kind, ps) => {
+  const o = { kind, speed: kind === 'linear' ? 500 : 180, accel: kind === 'linear' ? 2000 : 720,
+    min: kind === 'linear' ? -500 : -180, max: kind === 'linear' ? 500 : 180, dir: kind === 'linear' ? [1, 0, 0] : [0, 0, 1] };
+  // chi tiết sẽ gắn vào trục mới: các chi tiết đang chọn nhiều (vd cả nhóm), hoặc chi tiết đang chọn
+  ps = ps || (S.msel.size ? [...S.msel] : S.sel?.type === 'part' ? [S.sel] : []);
+  if (ps.length) {                          // tâm trục ở tâm khối bao các chi tiết; tên gợi ý "Axis" + tên nhóm / chi tiết, sửa được ở Thuộc tính
+    const b = new THREE.Box3(); ps.forEach(p => b.expandByObject(p.mesh));
+    o.pivot = b.getCenter(new THREE.Vector3()).toArray().map(v => +v.toFixed(2));
+    const par = new Set(ps.map(p => p.parent || null)); o.parent = par.size === 1 ? [...par][0] : null;
+    const pre = ps.map(p => p.name.includes(' / ') ? p.name.slice(0, p.name.indexOf(' / ')) : null);
+    o.name = 'Axis' + (ps.length > 1 && pre[0] && pre.every(x => x === pre[0]) ? pre[0] : ps[0].name.split(' / ').pop());
+  }
+  const a = addAxis(o);
+  ps.forEach(p => { p.parent = a.id; p.orig.parent = a.id; });
+  S.msel.clear(); S.sel = a; rebuild(); refreshAll();
+};
+$('btnLin').onclick = () => newAxis('linear');
+$('btnRot').onclick = () => newAxis('rotary');
+$('btnSample').onclick = sample;
+$('btnSave').onclick = saveProject;
+$('btnFit').onclick = fit;
+$('noArrow').onchange = () => { for (const a of axes()) a.arrow.visible = !$('noArrow').checked; localStorage.setItem('noArrow', $('noArrow').checked ? '1' : ''); };
+$('noArrow').checked = !!localStorage.getItem('noArrow');
+// Kéo vạch chia để đổi độ rộng cột phải; nhớ giữa các lần mở
+{ const m = document.querySelector('main'), sp = $('splitR'), setW = w => { w = Math.round(Math.max(330, Math.min(m.clientWidth * 0.75, w))); m.style.setProperty('--rw', w + 'px'); return w; };
+  if (+localStorage.getItem('rw')) setW(+localStorage.getItem('rw'));
+  sp.onmousedown = e => { e.preventDefault(); sp.classList.add('on'); const r = m.getBoundingClientRect();
+    const mv = ev => localStorage.setItem('rw', setW(r.right - ev.clientX));
+    const up = () => { sp.classList.remove('on'); removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up); };
+  sp.ondblclick = () => { m.style.removeProperty('--rw'); localStorage.removeItem('rw'); }; }
+$('ignHome').onchange = $('noHit').onchange = () => { S.sweep = null; showHits(); renderGantt(); renderReport(); };
+$('btnStep').onclick = () => {
+  const a = axes()[0];
+  S.steps.push(a ? { axis: a.id, target: 0, withPrev: false, name: '' } : { axis: WAIT, time: 0.5, withPrev: false, name: '' });
+  replan();
+};
+$('btnTeach').onclick = teach;
+$('btnDelSteps').onclick = delSelSteps;
+$('btnSweep').onclick = sweep;
+function updPlay() { $('btnPlay').textContent = S.playing ? '⏸ Dừng' : '▶ Chạy'; }
+$('btnPlay').onclick = () => {
+  if (!S.plan?.total) return;
+  if (!S.playing && S.t >= S.plan.total) S.t = 0;
+  S.playing = !S.playing; updPlay();
+};
+$('btnStop').onclick = () => { S.playing = false; updPlay(); setTime(0); };
+// Xuất video: dựng từng khung theo thời gian chu trình (không phụ thuộc máy nhanh hay chậm) rồi đưa vào bộ ghi của trình duyệt.
+// Ghi mất khoảng bằng thời lượng video (chọn tốc độ x2, x4 để nhanh hơn); ghi xong mới tải file về, bấm lại nút để dừng sớm và lưu đoạn đã ghi. MP4 cần Chrome / Edge bản mới; trình duyệt không hỗ trợ thì ghi WebM.
+let rec = null;
+$('btnRec').onclick = async () => {
+  if (rec) { rec.stop = true; return; }          // bấm lại khi đang ghi: dừng sớm, vẫn lưu đoạn đã ghi
+  if (!S.plan?.total) { alert('Chưa có bước nào trong chu trình để ghi.'); return; }
+  const FPS = 30, spd = +$('spd').value, nF = Math.ceil(S.plan.total / spd * FPS) + 1;
+  const mime = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  if (!mime) { alert('Trình duyệt này không ghi được video. Hãy dùng Chrome hoặc Edge.'); return; }
+  const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+  // khung hình chẵn (H.264 cần), độ phân giải theo khung nhìn hiện tại
+  const r = view.getBoundingClientRect(), dpr = Math.min(devicePixelRatio, 2);
+  let W = Math.round(r.width * dpr) & ~1, H = Math.round(r.height * dpr) & ~1;
+  if (W < 64 || H < 64) { W = 1280; H = 720; }                       // khung nhìn đang bị ẩn
+  renderer.setPixelRatio(1); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
+  // chép từng khung 3D sang canvas 2D rồi ghi canvas này (ghi thẳng canvas WebGL bị mất khung khi cửa sổ bị che), kèm in thời gian
+  const cv = el('canvas', { width: W, height: H }), g = cv.getContext('2d'), fs = Math.max(14, Math.round(H / 36));
+  const track = cv.captureStream(0).getVideoTracks()[0];
+  const mr = new MediaRecorder(new MediaStream([track]), { mimeType: mime, videoBitsPerSecond: Math.min(40e6, W * H * FPS * 0.15) });
+  const chunks = []; mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const stopped = new Promise(ok => mr.onstop = ok);
+  rec = { stop: false, err: false };
+  S.playing = false; updPlay();
+  mr.start();
+  const t0 = performance.now();
+  try {
+    for (let k = 0; k < nF && !rec.stop; k++) {
+      setTime(Math.min(S.plan.total, k / FPS * spd));
+      controls.update(); renderer.render(scene, camera);
+      g.drawImage(renderer.domElement, 0, 0);
+      const lab = `${S.t.toFixed(2)} / ${S.plan.total.toFixed(2)} s` + (spd !== 1 ? `   (x${spd})` : '');
+      g.font = `${fs}px Tahoma, sans-serif`; const tw = g.measureText(lab).width;
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(fs * 0.5, H - fs * 2.1, tw + fs, fs * 1.6);
+      g.fillStyle = '#fff'; g.fillText(lab, fs, H - fs * 0.9);
+      track.requestFrame();
+      if (k % FPS === 0) $('btnRec').textContent = `⏹ Đang ghi ${Math.round(k / nF * 100)}% (bấm: dừng và lưu)`;
+      const wait = t0 + (k + 1) * 1000 / FPS - performance.now();     // giữ đúng nhịp thời gian thực để bộ ghi đóng dấu thời gian đúng
+      await new Promise(ok => setTimeout(ok, Math.max(0, wait)));
+    }
+  } catch (e) { rec.err = true; alert('Không ghi được video: ' + e.message); }
+  mr.stop(); await stopped; track.stop();
+  renderer.setPixelRatio(devicePixelRatio); resize();
+  $('btnRec').textContent = '⏺ Xuất video';
+  const failed = rec.err, early = rec.stop ? `, dừng sớm ở ${S.t.toFixed(1)} s` : ''; rec = null;
+  if (failed) return;
+  const blob = new Blob(chunks, { type: mime.split(';')[0] });
+  const name = `chu-trinh-${S.plan.total.toFixed(2)}s${spd !== 1 ? '-x' + spd : ''}.${ext}`;
+  const a = el('a', { href: URL.createObjectURL(blob), download: name });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  alert(`Đã lưu video "${name}" (${(blob.size / 1048576).toFixed(1)} MB${early}) vào thư mục tải về của trình duyệt (thường là Downloads). Nhấn Ctrl + J để xem danh sách tải về.`
+    + (ext !== 'mp4' ? '\n\nTrình duyệt này không ghi được MP4 nên đã ghi WebM. Chrome / Edge bản mới ghi được MP4.' : ''));
+};
+$('tsl').oninput = e => { S.playing = false; updPlay(); setTime(+e.target.value); };
+
+// Điểm click: toạ độ điểm và tâm khối chứa điểm đó, đổi về hệ toạ độ máy ở home (dùng làm tâm trục)
+const pickMark = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)),
+  new THREE.PointsMaterial({ color: 0xfacc15, size: 10, sizeAttenuation: false, depthTest: false }));
+pickMark.renderOrder = 10; pickMark.visible = false; scene.add(pickMark);
+const r2 = v => v.toArray().map(x => Math.round(x * 100) / 100);
+function setPick(hit) {
+  const box = $('pickInfo');
+  if (!hit) { S.pick = null; pickMark.visible = false; box.style.display = 'none'; return; }
+  const p = hit.object.userData.node, b = bodyOfHit(hit);
+  const pt = p.mesh.worldToLocal(hit.point.clone()).applyMatrix4(p.home);
+  const { ids, c } = centers(p);
+  const bc = new THREE.Vector3().fromArray(c, ids.indexOf(b) * 3).applyMatrix4(p.home);
+  S.pick = { point: r2(pt), center: r2(bc), p, b, t: hit.object.geometry.index ? Math.floor(hit.object.geometry.index.array[hit.faceIndex * 3] / 3) : hit.faceIndex };
+  pickMark.position.copy(hit.point); pickMark.visible = true;
+  box.innerHTML = '';
+  box.append(el('div', {}, 'Điểm click: ', el('b', { textContent: S.pick.point.join(', ') }), ' mm'),
+    el('div', {}, 'Tâm khối: ', el('b', { textContent: S.pick.center.join(', ') }), ' mm'),
+    el('div', { className: 'muted', textContent: 'Theo hệ toạ độ máy, ở home. Alt+click để lấy điểm mà không đổi trục đang chọn. Esc: bỏ.' }));
+  box.style.display = 'block';
+}
+
+// Lấy đường tâm từ mặt tròn vừa click (toạ độ home):
+// - mặt trụ (vỏ motor, trục, lỗ): pháp tuyến mọi mặt tam giác vuông góc với đường tâm -> hướng = véc tơ riêng nhỏ nhất,
+//   tâm = tâm đường tròn khớp với các đỉnh chiếu lên mặt phẳng vuông góc;
+// - mặt phẳng tròn (mặt bích, mặt đầu motor): hướng = pháp tuyến, tâm = trọng tâm diện tích của mặt.
+function eig3(m) {                          // Jacobi cho ma trận đối xứng 3x3 -> giá trị riêng tăng dần, véc tơ riêng theo cột
+  const a = m.map(r => [...r]), v = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let it = 0; it < 50; it++) {
+    let p = 0, q = 1; if (Math.abs(a[0][2]) > Math.abs(a[p][q])) [p, q] = [0, 2]; if (Math.abs(a[1][2]) > Math.abs(a[p][q])) [p, q] = [1, 2];
+    if (Math.abs(a[p][q]) < 1e-14) break;
+    const th = (a[q][q] - a[p][p]) / (2 * a[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+    for (let k = 0; k < 3; k++) { const akp = a[k][p], akq = a[k][q]; a[k][p] = c * akp - s * akq; a[k][q] = s * akp + c * akq; }
+    for (let k = 0; k < 3; k++) { const apk = a[p][k], aqk = a[q][k]; a[p][k] = c * apk - s * aqk; a[q][k] = s * apk + c * aqk; }
+    for (let k = 0; k < 3; k++) { const vkp = v[k][p], vkq = v[k][q]; v[k][p] = c * vkp - s * vkq; v[k][q] = s * vkp + c * vkq; }
+  }
+  return [0, 1, 2].map(i => ({ val: a[i][i], vec: [v[0][i], v[1][i], v[2][i]] })).sort((x, y) => x.val - y.val);
+}
+function fitAxis(pk) {
+  const { p, b, t: t0 } = pk, pos = p.mesh.geometry.attributes.position.array, tb = p.triBody, M = p.home;
+  const T = []; for (let t = 0; t < tb.length; t++) if (tb[t] === b) T.push(t);
+  const n = T.length, P = new Float64Array(n * 9), N = new Float64Array(n * 3), A = new Float64Array(n), v = new THREE.Vector3();
+  const vmap = new Map(), key = (x, y, z) => Math.round(x * 200) + ',' + Math.round(y * 200) + ',' + Math.round(z * 200);
+  let k0 = 0;
+  T.forEach((t, k) => {
+    if (t === t0) k0 = k;
+    for (let j = 0; j < 3; j++) { v.fromArray(pos, t * 9 + j * 3).applyMatrix4(M); P[k * 9 + j * 3] = v.x; P[k * 9 + j * 3 + 1] = v.y; P[k * 9 + j * 3 + 2] = v.z; }
+    const o = k * 9, e1 = [P[o + 3] - P[o], P[o + 4] - P[o + 1], P[o + 5] - P[o + 2]], e2 = [P[o + 6] - P[o], P[o + 7] - P[o + 1], P[o + 8] - P[o + 2]];
+    const c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], l = Math.hypot(...c) || 1e-12;
+    A[k] = l / 2; N[k * 3] = c[0] / l; N[k * 3 + 1] = c[1] / l; N[k * 3 + 2] = c[2] / l;
+    for (let j = 0; j < 3; j++) { const kk = key(P[o + j * 3], P[o + j * 3 + 1], P[o + j * 3 + 2]); let a = vmap.get(kk); if (!a) vmap.set(kk, a = []); a.push(k); }
+  });
+  const dot = (i, j) => N[i * 3] * N[j * 3] + N[i * 3 + 1] * N[j * 3 + 1] + N[i * 3 + 2] * N[j * 3 + 2];
+  // lan từ tam giác vừa click sang tam giác chung đỉnh thoả ok(từ, tới), tối đa maxD vòng
+  const grow = (ok, maxD = 1e9) => {
+    const seen = new Uint8Array(n), out = [k0], dep = new Map([[k0, 0]]); seen[k0] = 1;
+    for (let h = 0; h < out.length; h++) {
+      const i = out[h], d = dep.get(i); if (d >= maxD) continue;
+      for (let j = 0; j < 3; j++) for (const nb of vmap.get(key(P[i * 9 + j * 3], P[i * 9 + j * 3 + 1], P[i * 9 + j * 3 + 2])) || [])
+        if (!seen[nb] && A[nb] > 0 && ok(i, nb)) { seen[nb] = 1; out.push(nb); dep.set(nb, d + 1); }
+    }
+    return out;
+  };
+  const flood = (deg, maxD) => { const c = Math.cos(deg * DEG); return grow((i, nb) => dot(i, nb) >= c, maxD); };
+  const cov = R => { const m = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; let s = 0; for (const k of R) { s += A[k]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) m[i][j] += A[k] * N[k * 3 + i] * N[k * 3 + j]; } return { e: eig3(m.map(r => r.map(x => x / (s || 1)))), s }; };
+  const unit = a => { const l = Math.hypot(...a); a = a.map(x => x / l); const i = [0, 1, 2].reduce((m, i) => Math.abs(a[i]) > Math.abs(a[m]) ? i : m, 0); return a[i] < 0 ? a.map(x => -x) : a; };
+  const near = flood(40, 3), F = flood(3), area = X => X.reduce((s, k) => s + A[k], 0);
+  if (area(F) > 0.5 * area(near)) {                         // chỗ click nằm trên mặt phẳng
+    let s = 0; const c = [0, 0, 0], a = [0, 0, 0];
+    for (const k of F) for (let j = 0; j < 3; j++) { s += A[k] / 3; for (let i = 0; i < 3; i++) c[i] += A[k] / 3 * P[k * 9 + j * 3 + i]; }
+    for (const k of F) for (let i = 0; i < 3; i++) a[i] += A[k] * N[k * 3 + i];
+    return { kind: 'plane', center: c.map(x => x / s), dir: unit(a), n: F.length };
+  }
+  // khớp đường tròn (Kåsa) trên các đỉnh của vùng R, chiếu lên mặt phẳng vuông góc với ax
+  const circle = (R, ax) => {
+    const u = Math.abs(ax[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0], d0 = u[0] * ax[0] + u[1] * ax[1] + u[2] * ax[2];
+    let U = u.map((x, i) => x - d0 * ax[i]); const ul = Math.hypot(...U); U = U.map(x => x / ul);
+    const W = [ax[1] * U[2] - ax[2] * U[1], ax[2] * U[0] - ax[0] * U[2], ax[0] * U[1] - ax[1] * U[0]];
+    const pts = []; let sa = 0;
+    for (const k of R) for (let j = 0; j < 3; j++) {
+      const o = k * 9 + j * 3;
+      pts.push([P[o] * U[0] + P[o + 1] * U[1] + P[o + 2] * U[2], P[o] * W[0] + P[o + 1] * W[1] + P[o + 2] * W[2]]);
+      sa += P[o] * ax[0] + P[o + 1] * ax[1] + P[o + 2] * ax[2];
+    }
+    const cnt = pts.length, mx = pts.reduce((s, q) => s + q[0], 0) / cnt, my = pts.reduce((s, q) => s + q[1], 0) / cnt;   // trừ trung bình cho ổn định số
+    const S9 = new Array(9).fill(0), r3 = [0, 0, 0];
+    for (const [x0, y0] of pts) { const x = x0 - mx, y = y0 - my, r = [x, y, 1], w = -(x * x + y * y);
+      for (let i = 0; i < 3; i++) { r3[i] += r[i] * w; for (let j = 0; j < 3; j++) S9[i * 3 + j] += r[i] * r[j]; } }
+    const m = new THREE.Matrix3().set(...S9);
+    if (Math.abs(m.determinant()) < 1e-9) return null;
+    const sol = new THREE.Vector3(...r3).applyMatrix3(m.invert()), cx = -sol.x / 2 + mx, cy = -sol.y / 2 + my;
+    const rad = Math.sqrt(sol.x * sol.x / 4 + sol.y * sol.y / 4 - sol.z);
+    if (!isFinite(rad)) return null;
+    const rms = Math.sqrt(pts.reduce((s, [x, y]) => s + (Math.hypot(x - cx, y - cy) - rad) ** 2, 0) / cnt);
+    return { c: [0, 1, 2].map(i => cx * U[i] + cy * W[i] + sa / cnt * ax[i]), rad, rms };
+  };
+  const nd = (k, a) => Math.abs(N[k * 3] * a[0] + N[k * 3 + 1] * a[1] + N[k * 3 + 2] * a[2]);
+  const distAx = (o, c, a) => { const w = [P[o] - c[0], P[o + 1] - c[1], P[o + 2] - c[2]], t = w[0] * a[0] + w[1] * a[1] + w[2] * a[2]; return Math.hypot(w[0] - t * a[0], w[1] - t * a[1], w[2] - t * a[2]); };
+  // 1. ước lượng ban đầu từ vài vòng tam giác quanh chỗ click (mở rộng dần tới khi pháp tuyến đủ toả)
+  let R = null, ax = null;
+  for (const d of [2, 3, 5, 8]) { R = flood(40, d); const { e } = cov(R); ax = e[0].vec; if (e[1].val > 0.03) break; }
+  if (cov(R).e[1].val <= 0.03) return null;
+  let cf = circle(R, ax); if (!cf) return null;
+  // 2. lan lại chỉ qua các tam giác nằm đúng trên hình trụ đó, khớp lại, lặp vài lần
+  for (let it = 0; it < 4; it++) {
+    const tol = Math.max(0.05, 0.01 * cf.rad), c = cf.c, a = ax;
+    const on = k => { if (nd(k, a) > 0.1) return false; for (let j = 0; j < 3; j++) if (Math.abs(distAx(k * 9 + j * 3, c, a) - cf.rad) > tol) return false; return true; };
+    if (!on(k0)) return null;
+    const R2 = grow((i, nb) => on(nb));
+    const { e } = cov(R2); if (e[1].val < 0.01) break;      // vùng quá hẹp để xác định hướng: giữ kết quả trước
+    const cf2 = circle(R2, e[0].vec); if (!cf2) break;
+    R = R2; ax = e[0].vec; cf = cf2;
+  }
+  if (cf.rms > Math.max(0.02, 0.005 * cf.rad)) return null;   // các đỉnh không nằm trên một hình trụ
+  return { kind: 'cyl', center: cf.c, dir: unit(ax), r: cf.rad, rms: cf.rms, n: R.length };
+}
+function axisFromPick(n) {
+  const f = fitAxis(S.pick);
+  if (!f) { alert('Chỗ vừa click không phải mặt trụ hay mặt phẳng tròn. Hãy Alt+click lên vỏ tròn của motor / khớp, mặt bích hoặc mặt trục.'); return; }
+  n.pivot = f.center.map(x => Math.round(x * 100) / 100); n.dir = f.dir.map(x => Math.round(x * 1e4) / 1e4);
+  rebuild(); renderProps();
+  const box = $('pickInfo');
+  box.append(el('div', {}, (f.kind === 'cyl' ? `Mặt trụ R ${f.r.toFixed(2)} mm (sai lệch ${f.rms.toFixed(3)} mm)` : 'Mặt phẳng tròn') + ` → tâm `,
+    el('b', { textContent: n.pivot.join(', ') }), ', hướng ', el('b', { textContent: n.dir.join(', ') })));
+  if (f.kind === 'plane') box.append(el('div', { className: 'muted', textContent: 'Mặt phẳng: tâm là trọng tâm của mặt, chỉ đúng khi mặt tròn đều (mặt bích, mặt đầu). Mặt trụ cho kết quả chắc hơn.' }));
+}
+
+// Click chọn chi tiết (không tính khi kéo xoay camera)
+const ray = new THREE.Raycaster(); ray.firstHitOnly = true;
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (e.button !== 0) return;                    // chuột phải dành cho menu
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  if (tcx.dragging || tcx.axis) return;          // đang bấm vào tay nắm kéo tool
+  if (S.bodyMode && e.shiftKey) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  const pickable = parts().filter(p => !p.hidden && !(S.bodyMode && p.faded)).map(p => p.mesh);
+  const hit = ray.intersectObjects(pickable, false)[0];
+  setPick(hit);
+  if (e.altKey) { renderProps(); return; }      // Alt+click: chỉ lấy điểm, giữ nguyên trục / chi tiết đang chọn
+  if (!S.bodyMode) { select(hit ? hit.object.userData.node : null); return; }
+  if (hit) toggleBody(hit.object.userData.node, bodyOfHit(hit), e.ctrlKey);
+  else if (!e.ctrlKey) { S.bsel.clear(); updOverlay(); }
+});
+// Chuột phải lên chi tiết: menu ẩn / làm mờ. Với chi tiết nhiều khối (file STEP, STL nhiều solid) có thể ẩn riêng một khối:
+// khối đó được tách thành chi tiết riêng mang tên trong cây STEP rồi ẩn, để hiện lại được từ danh sách "Chi tiết đang ẩn".
+function bodyName(b) {
+  let found = null;
+  const walk = nd => { if (found) return; if (nd.b.includes(b)) { found = nd.n; return; } nd.c.forEach(walk); };
+  S.stepTrees.forEach(walk);
+  return found;
+}
+function hideBodies(p, bodies, name) {
+  if (bodies.size >= p.nb) { setHidden(p, true); return; }           // là cả chi tiết
+  S.bsel.clear(); S.bsel.set(p.id, new Set(bodies));
+  groupSelected(name);
+  S.sel.hidden = true; applyLook(S.sel); S.sel = null;
+  refreshAll();
+}
+const ctx = $('ctx');
+const closeCtx = () => ctx.style.display = 'none';
+renderer.domElement.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;   // vừa kéo chuột phải để dời hình
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  const hit = ray.intersectObjects(parts().filter(p => !p.hidden).map(p => p.mesh), false)[0];
+  ctx.innerHTML = '';
+  const item = (txt, fn) => ctx.append(el('div', { textContent: txt, onclick: () => { closeCtx(); fn(); } }));
+  const sel = [...S.bsel.entries()].filter(([, s]) => s.size);
+  if (sel.length) {
+    const n = sel.reduce((a, [, s]) => a + s.size, 0);
+    item(`Ẩn ${n} khối đang chọn`, () => {
+      const nm = 'Ẩn: ' + (n === 1 ? (bodyName([...sel[0][1]][0]) || 'khối') : n + ' khối');
+      if (sel.length === 1) hideBodies(byId(sel[0][0]), sel[0][1], nm);
+      else { groupSelected(nm); S.sel.hidden = true; applyLook(S.sel); S.sel = null; refreshAll(); }
+    });
+  }
+  if (hit) {
+    const p = hit.object.userData.node, b = bodyOfHit(hit);
+    if (p.nb > 1) {
+      const bn = bodyName(b) || 'khối ' + b;
+      ctx.append(el('div', { className: 't', textContent: bn + '  ·  thuộc ' + p.name }));
+      item(`Ẩn "${bn}"`, () => hideBodies(p, new Set([b]), bn));
+      item(`Ẩn cả "${p.name}"`, () => setHidden(p, true));
+    } else {
+      ctx.append(el('div', { className: 't', textContent: p.name }));
+      item('Ẩn chi tiết này', () => setHidden(p, true));
+    }
+    item(p.faded ? `Bỏ mờ "${p.name}"` : `Làm mờ "${p.name}"`, () => { p.faded = !p.faded; applyLook(p); renderTree(); renderProps(); });
+    item('Chọn chi tiết này', () => select(p));
+  }
+  if (parts().some(p => p.hidden)) item('Hiện tất cả chi tiết đang ẩn', () => { parts().forEach(p => { p.hidden = false; applyLook(p); }); renderTree(); renderProps(); showHits(); });
+  if (!ctx.children.length) return;
+  ctx.style.display = 'block';
+  ctx.style.left = Math.min(e.clientX, innerWidth - ctx.offsetWidth - 4) + 'px';
+  ctx.style.top = Math.min(e.clientY, innerHeight - ctx.offsetHeight - 4) + 'px';
+});
+window.addEventListener('pointerdown', e => { if (!ctx.contains(e.target)) closeCtx(); }, true);
+
+// Shift+kéo ở chế độ chọn khối: chọn vùng chữ nhật (bắt trước OrbitControls nhờ capture trên #view)
+let box0 = null;
+view.addEventListener('pointerdown', e => {
+  if (!S.bodyMode || !e.shiftKey || e.button !== 0) return;
+  controls.enabled = false; box0 = [e.clientX, e.clientY];
+}, true);
+window.addEventListener('pointermove', e => {
+  if (!box0) return;
+  const rc = $('rect');
+  Object.assign(rc.style, { display: 'block', left: Math.min(box0[0], e.clientX) + 'px', top: Math.min(box0[1], e.clientY) + 'px',
+    width: Math.abs(e.clientX - box0[0]) + 'px', height: Math.abs(e.clientY - box0[1]) + 'px' });
+});
+window.addEventListener('pointerup', e => {
+  if (!box0) return;
+  $('rect').style.display = 'none'; controls.enabled = true;
+  if (Math.hypot(e.clientX - box0[0], e.clientY - box0[1]) > 4) selectInRect(box0[0], box0[1], e.clientX, e.clientY);
+  box0 = null;
+});
+$('btnBody').onclick = () => setBodyMode(!S.bodyMode);
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'b' || e.key === 'B') setBodyMode(!S.bodyMode);
+  if (e.key === 'Delete' && S.stepSel.size) delSelSteps();
+  if (e.key === 'Escape') { closeCtx(); S.bsel.clear(); updOverlay(); setPick(null); renderProps(); }
+  if (cj.drag && (e.key === 'w' || e.key === 'W')) { tcx.setMode('translate'); renderCJog(); }
+  if (cj.drag && (e.key === 'e' || e.key === 'E')) { tcx.setMode('rotate'); renderCJog(); }
+});
+
+// Khung vàng quanh chi tiết đang chọn, vẽ đè lên mọi thứ: thấy được cả vật nhỏ hay bị che (hàng trong chồng tray)
+const selBox = new THREE.Box3Helper(new THREE.Box3(), 0xfacc15);
+selBox.material.depthTest = false; selBox.material.transparent = true; selBox.renderOrder = 999; selBox.visible = false;
+scene.add(selBox);
+function updSelBox() {
+  const ps = (S.msel.size ? [...S.msel] : [S.sel]).filter(p => p?.type === 'part' && !p.hidden);
+  selBox.visible = ps.length > 0;
+  if (ps.length) { selBox.box.makeEmpty(); const b = new THREE.Box3();
+    for (const p of ps) { p.mesh.updateWorldMatrix(true, false); selBox.box.union(b.copy(p.mesh.geometry.boundingBox).applyMatrix4(p.mesh.matrixWorld)); } }
+}
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = (now - last) / 1000; last = now;
+  if (S.playing && S.plan?.total) {
+    let t = S.t + dt * +$('spd').value;
+    if (t >= S.plan.total) {
+      if ($('loopChk').checked) t = 0; else { t = S.plan.total; S.playing = false; updPlay(); }
+    }
+    setTime(t);
+  }
+  controls.update();
+  updSelBox();
+  renderer.render(scene, camera);
+}
+refreshAll();
+requestAnimationFrame(loop);
+window.__S = S;   // để debug
+</script>
+</body>
+</html>
